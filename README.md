@@ -72,7 +72,7 @@ There are two builds of the same app:
 | `Clairvoyant-standard.apk` | Phone camera only. Android 8.0+. No Meta SDK. |
 | `Clairvoyant-glasses.apk` | Everything in standard, plus Meta Ray-Ban glasses. Android 12+. |
 
-**Download:** open the [latest release](https://github.com/bluebricks7/clairvoyant-code/releases/latest) on your phone and tap the APK you want. Android asks you to allow "Install unknown apps" for your browser the first time. Every push also builds both APKs in GitHub Actions (**Actions → Android → Clairvoyant-apks**, GitHub sign-in needed).
+**Download:** open the [latest release](https://github.com/bluebricks7/clairvoyant-code/releases/latest) on your phone and tap the APK you want. Android asks you to allow "Install unknown apps" for your browser the first time. Every push also builds both APKs in GitHub Actions (**Actions → Android → Clairvoyant-apks**, GitHub sign-in needed). To publish a new version, create a release on GitHub with a tag such as `v1.1.0`, and the build attaches both APKs to it.
 
 **Build it yourself:** open the `android/` folder in Android Studio and choose the build variant (`standardDebug` or `glassesDebug`), or from a terminal:
 

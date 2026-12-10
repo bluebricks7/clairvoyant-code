@@ -2,12 +2,13 @@ name: Android
 
 on:
   push:
-    # Listing tags alone would limit pushes to tags, so branches are listed too.
     branches: ["**"]
     paths: ["android/**", ".github/workflows/android.yml"]
-    tags: ["v*"]
   pull_request:
     paths: ["android/**", ".github/workflows/android.yml"]
+  # Publishing a release on GitHub builds both APKs and attaches them to it.
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -52,9 +53,9 @@ jobs:
           path: dist/*.apk
           if-no-files-found: warn
 
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Attach APKs to the release
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.release.tag_name }}
           files: dist/*.apk
-          generate_release_notes: true
