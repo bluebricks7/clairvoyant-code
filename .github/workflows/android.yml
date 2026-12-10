@@ -2,6 +2,8 @@ name: Android
 
 on:
   push:
+    # Listing tags alone would limit pushes to tags, so branches are listed too.
+    branches: ["**"]
     paths: ["android/**", ".github/workflows/android.yml"]
     tags: ["v*"]
   pull_request:
