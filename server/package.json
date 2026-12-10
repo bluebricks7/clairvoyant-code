@@ -1,0 +1,21 @@
+{
+  "name": "visionclaude-server",
+  "version": "1.0.0",
+  "description": "VisionClaude server for Windows, Linux and macOS: connects an Android phone or Meta Ray-Ban glasses to Claude Code (channel) or the Claude API (gateway).",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "visionclaude-channel": "src/channel.mjs"
+  },
+  "scripts": {
+    "channel": "node src/channel.mjs",
+    "gateway": "node src/gateway.mjs",
+    "echo": "node src/echo.mjs",
+    "doctor": "node src/doctor.mjs",
+    "test": "node --test"
+  }
+}

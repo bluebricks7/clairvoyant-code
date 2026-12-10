@@ -1,0 +1,55 @@
+name: Android
+
+on:
+  push:
+    paths: ["android/**", ".github/workflows/android.yml"]
+    tags: ["v*"]
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Standard build (phone camera)
+        run: ./gradlew --no-daemon assembleStandardDebug testStandardDebugUnitTest
+
+      - name: Glasses build (Meta Ray-Ban)
+        run: ./gradlew --no-daemon assembleGlassesDebug testGlassesDebugUnitTest
+
+      - name: Collect APKs
+        if: always()
+        run: |
+          mkdir -p ../dist
+          cp app/build/outputs/apk/standard/debug/*.apk ../dist/VisionClaude-standard.apk 2>/dev/null || true
+          cp app/build/outputs/apk/glasses/debug/*.apk ../dist/VisionClaude-glasses.apk 2>/dev/null || true
+          ls -la ../dist
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VisionClaude-apks
+          path: dist/*.apk
+          if-no-files-found: warn
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk
+          generate_release_notes: true

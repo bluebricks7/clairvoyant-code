@@ -1,0 +1,43 @@
+name: Server
+
+on:
+  push:
+    paths: ["server/**", "scripts/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", "scripts/**", ".github/workflows/server.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Server tests (no dependencies to install)
+        working-directory: server
+        run: npm test
+      - name: Doctor runs
+        working-directory: server
+        run: node src/doctor.mjs
+      - name: PowerShell scripts parse
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($f in Get-ChildItem scripts/*.ps1) {
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
+            if ($errors) { Write-Host "$($f.Name):"; $errors | ForEach-Object { Write-Host "  $_" }; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+      - name: Shell scripts parse
+        if: runner.os != 'Windows'
+        run: for f in scripts/*.sh; do bash -n "$f"; done

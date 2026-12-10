@@ -1,0 +1,241 @@
+package com.visionclaude.android.speech
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.util.Log
+import java.util.Locale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Speaks replies: either the ElevenLabs MP3 made on your computer, or the phone's own
+ * text-to-speech. Callbacks run on the main thread.
+ */
+class SpeechOutput(private val context: Context) {
+  private val main = Handler(Looper.getMainLooper())
+  private val audioManager = context.getSystemService(AudioManager::class.java)
+  private val attributes =
+      AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_ASSISTANT)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build()
+  private val focusRequest =
+      AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+          .setAudioAttributes(attributes)
+          .setOnAudioFocusChangeListener { }
+          .build()
+
+  private val _speaking = MutableStateFlow(false)
+  val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
+
+  private var tts: TextToSpeech? = null
+  private var ttsReady = false
+  private var ttsInitDone = false
+  private val pending = ArrayDeque<() -> Unit>()
+  private var player: MediaPlayer? = null
+  private var onDone: (() -> Unit)? = null
+  private var utteranceSeq = 0
+  private var rate = 1.0f
+  private var languageTag = ""
+
+  init {
+    tts =
+        TextToSpeech(context.applicationContext) { status ->
+          main.post {
+            ttsInitDone = true
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+              tts?.setAudioAttributes(attributes)
+              applyVoiceSettings()
+            } else {
+              Log.w(TAG, "Text-to-speech failed to initialise ($status)")
+            }
+            while (pending.isNotEmpty()) pending.removeFirst().invoke()
+          }
+        }
+    tts?.setOnUtteranceProgressListener(
+        object : UtteranceProgressListener() {
+          override fun onStart(utteranceId: String?) {}
+
+          override fun onDone(utteranceId: String?) {
+            if (utteranceId?.endsWith(":last") == true) main.post { finish() }
+          }
+
+          @Deprecated("Deprecated in Java")
+          override fun onError(utteranceId: String?) {
+            main.post { finish() }
+          }
+
+          override fun onError(utteranceId: String?, errorCode: Int) {
+            main.post { finish() }
+          }
+        },
+    )
+  }
+
+  fun configure(speechRate: Float, language: String) {
+    rate = speechRate.coerceIn(0.5f, 2.0f)
+    languageTag = language
+    if (ttsReady) applyVoiceSettings()
+  }
+
+  private fun applyVoiceSettings() {
+    val engine = tts ?: return
+    engine.setSpeechRate(rate)
+    val locale = if (languageTag.isBlank()) Locale.getDefault() else Locale.forLanguageTag(languageTag)
+    val result = engine.setLanguage(locale)
+    if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+      engine.setLanguage(Locale.US)
+    }
+  }
+
+  /** Speaks text with the phone's voice. [done] is called once when finished or stopped. */
+  fun speak(text: String, done: () -> Unit) {
+    stop(notify = false)
+    val clean = TextCleaner.forSpeech(text)
+    if (clean.isBlank()) return done()
+    onDone = done
+    _speaking.value = true
+    requestFocus()
+    val run = {
+      val engine = tts
+      if (!ttsReady || engine == null) {
+        finish()
+      } else {
+        val chunks = TextCleaner.chunks(clean, TextToSpeech.getMaxSpeechInputLength() - 50)
+        val batch = ++utteranceSeq
+        chunks.forEachIndexed { i, chunk ->
+          val id = if (i == chunks.lastIndex) "u$batch:last" else "u$batch:$i"
+          engine.speak(chunk, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
+        }
+      }
+    }
+    if (!ttsInitDone && pending.size < 5) pending.addLast(run) else run()
+  }
+
+  /** Plays an MP3 from the computer (ElevenLabs). [done] gets false if playback failed. */
+  fun playUrl(url: String, done: (Boolean) -> Unit) {
+    stop(notify = false)
+    var finished = false
+    val complete = { ok: Boolean ->
+      if (!finished) {
+        finished = true
+        releasePlayer()
+        abandonFocus()
+        _speaking.value = false
+        onDone = null
+        done(ok)
+      }
+    }
+    onDone = { complete(true) }
+    _speaking.value = true
+    requestFocus()
+    try {
+      player =
+          MediaPlayer().apply {
+            setAudioAttributes(attributes)
+            setDataSource(url)
+            setOnPreparedListener { it.start() }
+            setOnCompletionListener { main.post { complete(true) } }
+            setOnErrorListener { _, what, extra ->
+              Log.w(TAG, "MediaPlayer error $what/$extra for $url")
+              main.post { complete(false) }
+              true
+            }
+            prepareAsync()
+          }
+    } catch (e: Exception) {
+      Log.w(TAG, "Could not play $url", e)
+      complete(false)
+    }
+  }
+
+  /** Stops whatever is playing. With [notify] the pending [speak]/[playUrl] callback still fires. */
+  fun stop(notify: Boolean = true) {
+    val wasSpeaking = _speaking.value
+    if (!notify) onDone = null
+    tts?.stop()
+    releasePlayer()
+    if (wasSpeaking) finish()
+  }
+
+  fun shutdown() {
+    stop()
+    tts?.shutdown()
+    tts = null
+  }
+
+  private fun finish() {
+    _speaking.value = false
+    abandonFocus()
+    val callback = onDone
+    onDone = null
+    callback?.invoke()
+  }
+
+  private fun releasePlayer() {
+    player?.let {
+      runCatching { it.stop() }
+      it.release()
+    }
+    player = null
+  }
+
+  private fun requestFocus() {
+    runCatching { audioManager?.requestAudioFocus(focusRequest) }
+  }
+
+  private fun abandonFocus() {
+    runCatching { audioManager?.abandonAudioFocusRequest(focusRequest) }
+  }
+
+  companion object {
+    private const val TAG = "SpeechOutput"
+  }
+}
+
+/** Turns chat-style text into something that sounds right when read aloud. */
+object TextCleaner {
+  fun forSpeech(text: String): String =
+      text
+          .replace(Regex("```[\\s\\S]*?```"), " (code omitted) ")
+          .replace(Regex("`([^`]+)`"), "$1")
+          .replace(Regex("!\\[([^\\]]*)]\\([^)]*\\)"), "$1")
+          .replace(Regex("\\[([^\\]]+)]\\([^)]*\\)"), "$1")
+          .replace(Regex("https?://\\S+"), "a link")
+          .replace(Regex("(?m)^#{1,6}\\s+"), "")
+          .replace(Regex("(?m)^\\s*[-*+]\\s+"), "")
+          .replace(Regex("(\\*\\*|__)(.*?)\\1"), "$2")
+          .replace(Regex("[*_|>]"), " ")
+          .replace(Regex("\\s+"), " ")
+          .trim()
+
+  /** Splits long text at sentence ends so each piece fits the TTS engine limit. */
+  fun chunks(text: String, max: Int): List<String> {
+    if (text.length <= max) return listOf(text)
+    val out = mutableListOf<String>()
+    var current = StringBuilder()
+    for (sentence in text.split(Regex("(?<=[.!?])\\s+"))) {
+      if (current.length + sentence.length + 1 > max && current.isNotEmpty()) {
+        out += current.toString()
+        current = StringBuilder()
+      }
+      if (sentence.length > max) {
+        sentence.chunked(max).forEach { out += it }
+      } else {
+        if (current.isNotEmpty()) current.append(' ')
+        current.append(sentence)
+      }
+    }
+    if (current.isNotEmpty()) out += current.toString()
+    return out
+  }
+}
