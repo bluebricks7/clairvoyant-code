@@ -6,13 +6,13 @@ The `glasses` build of the app uses Meta's official **Wearables Device Access To
 
 - An Android 12+ phone with the **Meta AI** app, with your glasses paired in it.
 - **Developer Mode** turned on in the Meta AI app. In Meta AI, open **Settings → App Info**, tap the version number five times, then turn on **Developer Mode**. Developer Mode can switch itself off after app or firmware updates, so check it again if the glasses stop working.
-- The `VisionClaude-glasses.apk` build.
+- The `Clairvoyant-glasses.apk` build.
 
 ## Connect
 
 1. Install the glasses APK and pair it with your computer (scan the dashboard QR code with the phone camera).
-2. In VisionClaude open **Settings → Meta Ray-Ban glasses → Connect glasses via Meta AI**. Allow Bluetooth, then approve VisionClaude in the Meta AI app and come back.
-3. Tap **Use glasses camera** (or the camera toggle at the top right of the main screen). The first time, Meta AI asks you to allow camera access for VisionClaude.
+2. In Clairvoyant open **Settings → Meta Ray-Ban glasses → Connect glasses via Meta AI**. Allow Bluetooth, then approve Clairvoyant in the Meta AI app and come back.
+3. Tap **Use glasses camera** (or the camera toggle at the top right of the main screen). The first time, Meta AI asks you to allow camera access for Clairvoyant.
 4. Unfold and put on the glasses. The live view appears in the app, and photos sent to Claude now come from the glasses.
 
 ## How it works
@@ -39,7 +39,7 @@ Analytics and crash reporting from the Meta SDK are turned off in the app manife
 |---|---|
 | "Glasses not connected" | Settings → Connect glasses via Meta AI, and approve in Meta AI. Check Developer Mode is on. |
 | "Looking for your glasses…" | Power on and unfold the glasses; keep them near the phone; check they show as connected in Meta AI. |
-| "Camera access … was not allowed" | Meta AI → your glasses → App connections/permissions → VisionClaude → allow camera, then switch the camera to Glasses again. |
+| "Camera access … was not allowed" | Meta AI → your glasses → App connections/permissions → Clairvoyant → allow camera, then switch the camera to Glasses again. |
 | Video paused | A tap on the glasses, folding them, heat or low battery pauses the stream; it resumes by itself. |
 | Black preview, photos still work | The phone's HEVC decoder could not start; photos fall back to still capture. |
 

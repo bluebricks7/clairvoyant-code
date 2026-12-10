@@ -21,7 +21,7 @@ export function freePort() {
 }
 
 export function tempHome() {
-  return mkdtempSync(join(tmpdir(), 'visionclaude-test-'))
+  return mkdtempSync(join(tmpdir(), 'clairvoyant-test-'))
 }
 
 /** A fake JPEG: correct magic bytes, which is all the server checks. */

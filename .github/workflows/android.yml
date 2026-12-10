@@ -41,14 +41,14 @@ jobs:
         if: always()
         run: |
           mkdir -p ../dist
-          cp app/build/outputs/apk/standard/debug/*.apk ../dist/VisionClaude-standard.apk 2>/dev/null || true
-          cp app/build/outputs/apk/glasses/debug/*.apk ../dist/VisionClaude-glasses.apk 2>/dev/null || true
+          cp app/build/outputs/apk/standard/debug/*.apk ../dist/Clairvoyant-standard.apk 2>/dev/null || true
+          cp app/build/outputs/apk/glasses/debug/*.apk ../dist/Clairvoyant-glasses.apk 2>/dev/null || true
           ls -la ../dist
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: VisionClaude-apks
+          name: Clairvoyant-apks
           path: dist/*.apk
           if-no-files-found: warn
 

@@ -30,13 +30,13 @@
 
     <!-- usesCleartextTraffic: the computer is reached over plain ws:// / http:// on your own network. -->
     <application
-        android:name=".VisionClaudeApp"
+        android:name=".ClairvoyantApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.VisionClaude"
+        android:theme="@style/Theme.Clairvoyant"
         android:usesCleartextTraffic="true">
 
         <activity
@@ -50,12 +50,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Pairing links (visionclaude://pair?...) from the dashboard QR code. -->
+            <!-- Pairing links (clairvoyant://pair?...) from the dashboard QR code. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="visionclaude" />
+                <data android:scheme="clairvoyant" />
             </intent-filter>
         </activity>
 

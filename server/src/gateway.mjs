@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gateway mode: VisionClaude without Claude Code. Calls the Claude API directly with
+// Gateway mode: Clairvoyant without Claude Code. Calls the Claude API directly with
 // your ANTHROPIC_API_KEY and lets Claude use the tools of your MCP servers.
 //   node src/gateway.mjs      (or: npm run gateway)
 
@@ -17,16 +17,16 @@ loadEnvFiles([join(SERVER_DIR, '.env')])
 ensureDirs()
 pruneOldFiles()
 
-const PORT = envInt('VISIONCLAUDE_PORT', 18790)
+const PORT = envInt('CLAIRVOYANT_PORT', 18790)
 const API_KEY = process.env.ANTHROPIC_API_KEY ?? ''
-const MODEL = process.env.VISIONCLAUDE_MODEL || process.env.CLAUDE_MODEL || 'claude-sonnet-5-5'
-const MAX_TOKENS = envInt('VISIONCLAUDE_MAX_TOKENS', 1024)
+const MODEL = process.env.CLAIRVOYANT_MODEL || process.env.CLAUDE_MODEL || 'claude-sonnet-5-5'
+const MAX_TOKENS = envInt('CLAIRVOYANT_MAX_TOKENS', 1024)
 const MAX_TOOL_ROUNDS = 10
 const HISTORY_TURNS = 12
 const KEEP_IMAGES = 2
 
 if (!API_KEY) {
-  log('ANTHROPIC_API_KEY is not set. Put it in server/.env or ~/.claude/channels/visionclaude/.env')
+  log('ANTHROPIC_API_KEY is not set. Put it in server/.env or ~/.claude/channels/clairvoyant/.env')
   process.exit(1)
 }
 
@@ -39,8 +39,8 @@ function claudeDesktopConfigPath() {
 }
 
 function loadMcpConfig() {
-  const candidates = process.env.VISIONCLAUDE_MCP_CONFIG
-    ? [process.env.VISIONCLAUDE_MCP_CONFIG]
+  const candidates = process.env.CLAIRVOYANT_MCP_CONFIG
+    ? [process.env.CLAIRVOYANT_MCP_CONFIG]
     : [join(SERVER_DIR, 'mcp-servers.json'), claudeDesktopConfigPath()]
   for (const file of candidates) {
     if (!existsSync(file)) continue
@@ -260,7 +260,7 @@ async function chatTurn(conv, { text, images = [], modePrompt, onProgress }) {
 const hub = new PhoneHub({
   mode: 'gateway',
   port: PORT,
-  bind: process.env.VISIONCLAUDE_BIND || '0.0.0.0',
+  bind: process.env.CLAIRVOYANT_BIND || '0.0.0.0',
   token: loadOrCreateToken(),
   claudeStatus: () => ({ connected: true, client: `Claude API · ${MODEL}` }),
   onMessage: async msg => {
@@ -302,7 +302,7 @@ if (!started.ok) {
   log(`Could not start: ${started.error}`)
   process.exit(1)
 }
-log(`🚀 VisionClaude ${VERSION} gateway on port ${PORT} using ${MODEL}`)
+log(`🚀 Clairvoyant ${VERSION} gateway on port ${PORT} using ${MODEL}`)
 log(`   Dashboard: http://localhost:${PORT}   Phone address: ${candidateAddresses()[0]?.address ?? '?'}:${PORT}`)
 log(`   Tools: ${mcpTools.length} from MCP servers, ${BUILTIN_TOOLS.length} built in`)
 if (!process.argv.includes('--no-open')) openBrowser(`http://localhost:${PORT}/`)

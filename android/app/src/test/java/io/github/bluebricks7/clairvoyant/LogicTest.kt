@@ -1,0 +1,66 @@
+package io.github.bluebricks7.clairvoyant
+
+import io.github.bluebricks7.clairvoyant.data.PairingParser
+import io.github.bluebricks7.clairvoyant.session.VoiceCommands
+import io.github.bluebricks7.clairvoyant.session.VoiceCommands.Verdict
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LogicTest {
+  @Test
+  fun parsesPairingLink() {
+    val p = PairingParser.parse("clairvoyant://pair?h=192.168.1.20&p=18790&t=0123456789abcdef0123456789abcdef&n=DESKTOP-1")!!
+    assertEquals("192.168.1.20", p.host)
+    assertEquals(18790, p.port)
+    assertEquals("0123456789abcdef0123456789abcdef", p.token)
+    assertEquals("DESKTOP-1", p.name)
+  }
+
+  @Test
+  fun parsesCopiedDashboardSettings() {
+    val text = "Host: 10.0.0.7\nPort: 18800\nToken: abcdefabcdefabcdefabcdefabcdefab\n"
+    val p = PairingParser.parse(text)!!
+    assertEquals("10.0.0.7", p.host)
+    assertEquals(18800, p.port)
+    val withLink = "Host: x\nPairing link: clairvoyant://pair?h=10.0.0.9&p=1234&t=abcdefabcdefabcdefabcdefabcdefab&n=pc"
+    assertEquals("10.0.0.9", PairingParser.parse(withLink)!!.host)
+  }
+
+  @Test
+  fun rejectsBadPairing() {
+    assertNull(PairingParser.parse("https://example.com"))
+    assertNull(PairingParser.parse("clairvoyant://pair?h=1.2.3.4&t=short"))
+    assertNull(PairingParser.parse("clairvoyant://pair?h=1.2.3.4&p=99999&t=abcdefabcdefabcdefabcdefabcdefab"))
+    assertNull(PairingParser.parse("clairvoyant://other?h=1.2.3.4&t=abcdefabcdefabcdefabcdefabcdefab"))
+    assertNull(PairingParser.parse(""))
+  }
+
+  @Test
+  fun understandsSpokenApprovals() {
+    assertEquals(Verdict.ALLOW, VoiceCommands.parseVerdict("Yes"))
+    assertEquals(Verdict.ALLOW, VoiceCommands.parseVerdict("yeah go ahead"))
+    assertEquals(Verdict.ALLOW, VoiceCommands.parseVerdict("Okay, do it."))
+    assertEquals(Verdict.DENY, VoiceCommands.parseVerdict("No"))
+    assertEquals(Verdict.DENY, VoiceCommands.parseVerdict("no, don't do it"))
+    assertEquals(Verdict.DENY, VoiceCommands.parseVerdict("Don’t"))
+    assertEquals(Verdict.UNKNOWN, VoiceCommands.parseVerdict("what does it do"))
+    assertEquals(Verdict.UNKNOWN, VoiceCommands.parseVerdict(""))
+  }
+
+  @Test
+  fun detectsVisualQuestions() {
+    assertTrue(VoiceCommands.probablyVisual("What am I looking at?"))
+    assertTrue(VoiceCommands.probablyVisual("read this label"))
+    assertTrue(VoiceCommands.probablyVisual("What's the model number"))
+    assertFalse(VoiceCommands.probablyVisual("send an email to Sam about lunch"))
+  }
+
+  @Test
+  fun detectsStopListening() {
+    assertTrue(VoiceCommands.isStopListening("Stop listening."))
+    assertFalse(VoiceCommands.isStopListening("stop the timer at five"))
+  }
+}

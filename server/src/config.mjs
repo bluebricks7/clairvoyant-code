@@ -21,8 +21,8 @@ export const VERSION = '1.0.0'
 export const SERVER_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const PUBLIC_DIR = join(SERVER_DIR, 'public')
 
-/** Same location as the original VisionClaude channel, so existing tokens keep working. */
-export const STATE_DIR = process.env.VISIONCLAUDE_HOME || join(homedir(), '.claude', 'channels', 'visionclaude')
+/** Per-user state: pairing token, settings, photos and logs. CLAIRVOYANT_HOME overrides it. */
+export const STATE_DIR = process.env.CLAIRVOYANT_HOME || join(homedir(), '.claude', 'channels', 'clairvoyant')
 export const INBOX_DIR = join(STATE_DIR, 'inbox')
 export const OUTBOX_DIR = join(STATE_DIR, 'outbox')
 export const ENV_FILE = join(STATE_DIR, '.env')
@@ -54,7 +54,7 @@ export function parseEnv(text) {
   return out
 }
 
-/** Loads ~/.claude/channels/visionclaude/.env (and optional extra files) without overriding real env vars. */
+/** Loads ~/.claude/channels/clairvoyant/.env (and optional extra files) without overriding real env vars. */
 export function loadEnvFiles(extraFiles = []) {
   for (const file of [ENV_FILE, ...extraFiles]) {
     try {
@@ -117,10 +117,10 @@ export function generateToken() {
   return randomBytes(16).toString('hex')
 }
 
-/** Returns the pairing token: VISIONCLAUDE_TOKEN, else the saved one, else a new one. */
+/** Returns the pairing token: CLAIRVOYANT_TOKEN, else the saved one, else a new one. */
 export function loadOrCreateToken() {
-  if (process.env.VISIONCLAUDE_TOKEN && process.env.VISIONCLAUDE_TOKEN.length >= 16) {
-    return process.env.VISIONCLAUDE_TOKEN
+  if (process.env.CLAIRVOYANT_TOKEN && process.env.CLAIRVOYANT_TOKEN.length >= 16) {
+    return process.env.CLAIRVOYANT_TOKEN
   }
   try {
     const existing = readFileSync(TOKEN_FILE, 'utf8').trim()
@@ -152,7 +152,7 @@ export function saveSettings(patch) {
 }
 
 /** Deletes inbox/outbox files older than maxAgeHours, so camera frames do not pile up on disk. */
-export function pruneOldFiles(maxAgeHours = Number(process.env.VISIONCLAUDE_RETENTION_HOURS ?? 24)) {
+export function pruneOldFiles(maxAgeHours = Number(process.env.CLAIRVOYANT_RETENTION_HOURS ?? 24)) {
   if (!(maxAgeHours > 0)) return 0
   const cutoff = Date.now() - maxAgeHours * 3600_000
   let removed = 0

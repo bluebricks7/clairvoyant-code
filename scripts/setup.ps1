@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-  One-time setup of VisionClaude on Windows (PowerShell 5.1 or 7).
+  One-time setup of Clairvoyant on Windows (PowerShell 5.1 or 7).
 
 .DESCRIPTION
-  Checks Node.js and Claude Code, registers the VisionClaude channel for this folder
+  Checks Node.js and Claude Code, registers the Clairvoyant channel for this folder
   (.mcp.json + .claude\settings.local.json), optionally opens the Windows Firewall
   port for your phone, and runs the network check.
 
@@ -24,7 +24,7 @@ function Ok([string]$m) { Write-Host "  [ok] $m" -ForegroundColor Green }
 function Warn([string]$m) { Write-Host "  [!]  $m" -ForegroundColor Yellow }
 
 Write-Host ''
-Write-Host '  VisionClaude setup for Windows' -ForegroundColor DarkYellow
+Write-Host '  Clairvoyant setup for Windows' -ForegroundColor DarkYellow
 Write-Host ''
 
 # 1. Node.js 20+
@@ -67,7 +67,7 @@ try {
 } catch { }
 
 # 5. Firewall rule for the phone port.
-$ruleName = "VisionClaude ($Port)"
+$ruleName = "Clairvoyant ($Port)"
 $existing = $null
 try { $existing = Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContinue } catch { }
 if ($existing) {
@@ -100,7 +100,7 @@ if ($existing) {
 
 # 6. Network check.
 Write-Host ''
-$env:VISIONCLAUDE_PORT = "$Port"
+$env:CLAIRVOYANT_PORT = "$Port"
 & node (Join-Path $Root 'server\src\doctor.mjs')
 
 Write-Host ''

@@ -10,12 +10,12 @@ import { candidateAddresses, openBrowser } from './lib/net.mjs'
 
 loadEnvFiles()
 ensureDirs()
-const PORT = envInt('VISIONCLAUDE_PORT', 18790)
+const PORT = envInt('CLAIRVOYANT_PORT', 18790)
 
 const hub = new PhoneHub({
   mode: 'echo',
   port: PORT,
-  bind: process.env.VISIONCLAUDE_BIND || '0.0.0.0',
+  bind: process.env.CLAIRVOYANT_BIND || '0.0.0.0',
   token: loadOrCreateToken(),
   claudeStatus: () => ({ connected: false, client: 'echo test' }),
   onMessage: async msg => {

@@ -1,11 +1,11 @@
-# VisionClaude for Android
+# Clairvoyant
 
 **Let Claude see the world through your eyes, from an Android phone or Meta Ray-Ban glasses, with a Windows or Linux computer. No Mac needed.**
 
 This is an Android + Windows/Linux port of [VisionClaude](https://github.com/mrdulasolutions/visionclaude) (iPhone + macOS). You talk, the phone sends what you said plus a camera photo to the computer, and your running **Claude Code** session answers out loud. Claude can use every MCP tool and skill you already have in Claude Code.
 
 ```
-Android phone / Ray-Ban glasses ──Wi-Fi──▶ VisionClaude server ──stdio──▶ Claude Code
+Android phone / Ray-Ban glasses ──Wi-Fi──▶ Clairvoyant server ──stdio──▶ Claude Code
   camera, mic, speaker                     (Windows / Linux / macOS)       your MCP tools + skills
         ▲                                                                        │
         └──────────── spoken reply, approval prompts, "take another look" ◀─────┘
@@ -20,7 +20,7 @@ Android phone / Ray-Ban glasses ──Wi-Fi──▶ VisionClaude server ──s
 - **Approve Claude's actions by voice.** When Claude Code asks permission (run a command, edit a file…), the prompt is relayed to the phone; say "yes" or "no", or tap.
 - **Claude can look again.** A `capture_frame` tool lets Claude take a fresh photo through your camera mid-task.
 - Optional **ElevenLabs** voice, configured from the dashboard. The key stays on your computer.
-- Works with the **original iPhone app** too: the server speaks the same protocol.
+- Works with the original VisionClaude **iPhone app** too: the server speaks the same protocol.
 
 ## Requirements
 
@@ -39,7 +39,7 @@ Android phone / Ray-Ban glasses ──Wi-Fi──▶ VisionClaude server ──s
    irm https://claude.ai/install.ps1 | iex
    ```
    Open a new terminal afterwards and sign in once with `claude`.
-2. **Get this project** (`git clone …` or download the ZIP and extract it), then run setup. You can double-click `scripts\setup.cmd`, or:
+2. **Get this project**: `git clone https://github.com/bluebricks7/clairvoyant-code`, or on GitHub choose **Code → Download ZIP** and extract it. Then run setup. You can double-click `scripts\setup.cmd`, or:
    ```powershell
    .\scripts\setup.cmd
    ```
@@ -57,7 +57,7 @@ Android phone / Ray-Ban glasses ──Wi-Fi──▶ VisionClaude server ──s
 
 ```bash
 # Node 20+ and Claude Code: curl -fsSL https://claude.ai/install.sh | bash
-git clone <this repo> visionclaude-android && cd visionclaude-android
+git clone https://github.com/bluebricks7/clairvoyant-code && cd clairvoyant-code
 ./scripts/setup.sh
 ./scripts/start.sh          # or: ./scripts/start.sh auto
 ```
@@ -69,10 +69,10 @@ There are two builds of the same app:
 
 | APK | Use it for |
 |---|---|
-| `VisionClaude-standard.apk` | Phone camera only. Android 8.0+. No Meta SDK. |
-| `VisionClaude-glasses.apk` | Everything in standard, plus Meta Ray-Ban glasses. Android 12+. |
+| `Clairvoyant-standard.apk` | Phone camera only. Android 8.0+. No Meta SDK. |
+| `Clairvoyant-glasses.apk` | Everything in standard, plus Meta Ray-Ban glasses. Android 12+. |
 
-**Download:** every push builds both APKs in GitHub Actions (**Actions → Android → Artifacts**), and tagged versions attach them to **Releases**. On the phone, allow "Install unknown apps" for your browser or file manager, then open the APK.
+**Download:** open the [latest release](https://github.com/bluebricks7/clairvoyant-code/releases/latest) on your phone and tap the APK you want. Android asks you to allow "Install unknown apps" for your browser the first time. Every push also builds both APKs in GitHub Actions (**Actions → Android → Clairvoyant-apks**, GitHub sign-in needed).
 
 **Build it yourself:** open the `android/` folder in Android Studio and choose the build variant (`standardDebug` or `glassesDebug`), or from a terminal:
 
@@ -103,7 +103,7 @@ Both builds are signed with the shared debug key in `android/keystore/`, so newe
 | `auto` | Claude Code's auto mode: a safety classifier approves routine actions and asks about the rest. |
 | `bypass` | No prompts at all (`--dangerously-skip-permissions`). Only in a folder you trust, while you watch. |
 
-Setup pre-approves only VisionClaude's own tools (`reply`, `edit_message`, `capture_frame`) and reading the photos it saves, so replies never need approval.
+Setup pre-approves only Clairvoyant's own tools (`reply`, `edit_message`, `capture_frame`) and reading the photos it saves, so replies never need approval.
 
 ## Other modes
 
@@ -123,9 +123,9 @@ npm run echo            # Windows: scripts\echo-test.cmd
 
 ## Security
 
-- Phones must present the pairing token (128-bit, random, stored at `~/.claude/channels/visionclaude/.channel-token`). **New token** on the dashboard revokes all paired phones.
+- Phones must present the pairing token (128-bit, random, stored at `~/.claude/channels/clairvoyant/.channel-token`). **New token** on the dashboard revokes all paired phones.
 - The token, QR code and settings endpoints answer only browsers and tools on the computer itself (checked by socket address, `Host` and `Origin`, which blocks DNS-rebinding and cross-site requests).
-- Camera photos are saved under `~/.claude/channels/visionclaude/inbox` and deleted after 24 hours (`VISIONCLAUDE_RETENTION_HOURS`).
+- Camera photos are saved under `~/.claude/channels/clairvoyant/inbox` and deleted after 24 hours (`CLAIRVOYANT_RETENTION_HOURS`).
 - Traffic on your LAN is plain HTTP/WebSocket, like the original. Use it on networks you trust, or tunnel it (for example with Tailscale).
 - A paired phone can send instructions to your Claude Code session, so treat the token like a password.
 

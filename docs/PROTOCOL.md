@@ -1,11 +1,11 @@
 # Phone ↔ server protocol
 
-The server listens on port `18790` (`VISIONCLAUDE_PORT`). Everything except `/health`, `/` and `/files/<random-name>` needs the pairing token, sent as `Authorization: Bearer <token>`, an `X-VisionClaude-Token` header, or `?token=` in the URL. This protocol is a superset of the original VisionClaude one, so the original iPhone app also works.
+The server listens on port `18790` (`CLAIRVOYANT_PORT`). Everything except `/health`, `/` and `/files/<random-name>` needs the pairing token, sent as `Authorization: Bearer <token>`, an `X-Clairvoyant-Token` header, or `?token=` in the URL. This protocol is a superset of the original VisionClaude one, so the original iPhone app also works.
 
 ## Pairing link (QR code)
 
 ```
-visionclaude://pair?h=<host>&p=<port>&t=<token>&n=<computer-name>
+clairvoyant://pair?h=<host>&p=<port>&t=<token>&n=<computer-name>
 ```
 
 ## WebSocket `GET /ws`
@@ -55,7 +55,7 @@ JSON text messages in both directions.
 The channel is an MCP server over stdio declaring `experimental: { "claude/channel": {}, "claude/channel/permission": {} }`. Phone messages arrive in the session as:
 
 ```
-<channel source="visionclaude" chat_id="android" message_id="a…" device="android" user="phone" ts="…" image_path="…/inbox/….jpg" mode="Mechanic">
+<channel source="clairvoyant" chat_id="android" message_id="a…" device="android" user="phone" ts="…" image_path="…/inbox/….jpg" mode="Mechanic">
 [Mode: Mechanic. …instructions, only when the mode changes…]
 What part is this?
 </channel>

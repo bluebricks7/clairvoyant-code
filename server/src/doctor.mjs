@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks this computer for everything VisionClaude needs and prints fixes.
+// Checks this computer for everything Clairvoyant needs and prints fixes.
 //   node src/doctor.mjs      (or: npm run doctor)
 
 import { execFileSync } from 'node:child_process'
@@ -10,10 +10,10 @@ import { ENV_FILE, envInt, loadEnvFiles, loadOrCreateToken, SERVER_DIR, STATE_DI
 import { candidateAddresses, isWsl } from './lib/net.mjs'
 
 loadEnvFiles()
-const PORT = envInt('VISIONCLAUDE_PORT', 18790)
+const PORT = envInt('CLAIRVOYANT_PORT', 18790)
 const ok = s => `  ✓ ${s}`
 const warn = s => `  ! ${s}`
-const lines = [`VisionClaude doctor (server ${VERSION}) on ${process.platform}`, '']
+const lines = [`Clairvoyant doctor (server ${VERSION}) on ${process.platform}`, '']
 
 const major = Number(process.versions.node.split('.')[0])
 lines.push(major >= 20 ? ok(`Node.js ${process.version}`) : warn(`Node.js ${process.version} is too old; install Node 20 or newer`))
@@ -64,7 +64,7 @@ lines.push(
   portFree
     ? ok(`Port ${PORT} is free`)
     : warn(
-        `Port ${PORT} is busy (VisionClaude may already be running). ` +
+        `Port ${PORT} is busy (Clairvoyant may already be running). ` +
           (process.platform === 'win32'
             ? `Find it: Get-NetTCPConnection -LocalPort ${PORT} | Select OwningProcess`
             : `Find it: lsof -i :${PORT}  or  ss -ltnp | grep ${PORT}`),
@@ -88,7 +88,7 @@ if (isWsl()) {
 if (process.platform === 'win32') {
   lines.push(
     '  i Windows Firewall must allow inbound TCP ' + PORT + ' on your Private network. As administrator:',
-    `      New-NetFirewallRule -DisplayName "VisionClaude" -Direction Inbound -Protocol TCP -LocalPort ${PORT} -Action Allow -Profile Private`,
+    `      New-NetFirewallRule -DisplayName "Clairvoyant" -Direction Inbound -Protocol TCP -LocalPort ${PORT} -Action Allow -Profile Private`,
     '    Also make sure your Wi-Fi network is set to "Private", not "Public".',
   )
 } else if (process.platform === 'linux') {

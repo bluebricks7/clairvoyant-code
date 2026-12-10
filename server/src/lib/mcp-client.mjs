@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process'
 import { VERSION } from '../config.mjs'
 
-const CLIENT_INFO = { name: 'visionclaude-gateway', version: VERSION }
+const CLIENT_INFO = { name: 'clairvoyant-gateway', version: VERSION }
 const PROTOCOL_VERSION = '2025-06-18'
 
 /** Quotes one argument for cmd.exe when a Windows command must run through the shell. */
@@ -70,7 +70,7 @@ class BaseClient {
   /** Answers requests the server sends to us; we support none except ping. */
   _serverRequest(message) {
     if (message.method === 'ping') return { jsonrpc: '2.0', id: message.id, result: {} }
-    return { jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Method not supported by VisionClaude gateway' } }
+    return { jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Method not supported by Clairvoyant gateway' } }
   }
 }
 

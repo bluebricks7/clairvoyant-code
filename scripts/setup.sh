@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of VisionClaude on Linux or macOS.
+# One-time setup of Clairvoyant on Linux or macOS.
 #   ./scripts/setup.sh [port]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -7,7 +7,7 @@ PORT="${1:-18790}"
 ok()   { printf '  \033[32m[ok]\033[0m %s\n' "$1"; }
 warn() { printf '  \033[33m[!]\033[0m  %s\n' "$1"; }
 
-printf '\n  \033[33mVisionClaude setup for %s\033[0m\n\n' "$(uname -s)"
+printf '\n  \033[33mClairvoyant setup for %s\033[0m\n\n' "$(uname -s)"
 
 if ! command -v node >/dev/null 2>&1; then
   warn "Node.js not found. Install Node 20+ (https://nodejs.org, or your package manager / nvm), then rerun."
@@ -40,7 +40,7 @@ if command -v ufw >/dev/null 2>&1 && sudo -n true 2>/dev/null && sudo ufw status
 fi
 
 echo
-VISIONCLAUDE_PORT="$PORT" node "$ROOT/server/src/doctor.mjs"
+CLAIRVOYANT_PORT="$PORT" node "$ROOT/server/src/doctor.mjs"
 cat <<NEXT
 
   Next:

@@ -1,4 +1,4 @@
-// PhoneHub: the HTTP + WebSocket side of VisionClaude.
+// PhoneHub: the HTTP + WebSocket side of Clairvoyant.
 //
 // Phones (the Android app, or the original iOS app) connect here over the LAN.
 // The hub saves camera frames, hands messages to whichever "brain" is running
@@ -189,13 +189,13 @@ export class PhoneHub {
   pairingUri(address) {
     const host = address || candidateAddresses()[0]?.address || '127.0.0.1'
     const name = osHostname().replace(/[^A-Za-z0-9._-]/g, '').slice(0, 32)
-    return `visionclaude://pair?h=${encodeURIComponent(host)}&p=${this.port}&t=${this.token}&n=${encodeURIComponent(name)}`
+    return `clairvoyant://pair?h=${encodeURIComponent(host)}&p=${this.port}&t=${this.token}&n=${encodeURIComponent(name)}`
   }
 
   state({ includeSecrets = false } = {}) {
     const addresses = candidateAddresses()
     return {
-      name: 'VisionClaude',
+      name: 'Clairvoyant',
       version: VERSION,
       mode: this.mode,
       platform: process.platform,
@@ -449,7 +449,7 @@ export class PhoneHub {
   _isAuthorized(req, url) {
     const auth = req.headers.authorization ?? ''
     if (auth.startsWith('Bearer ') && safeEqual(auth.slice(7).trim(), this.token)) return true
-    if (safeEqual(req.headers['x-visionclaude-token'], this.token)) return true
+    if (safeEqual(req.headers['x-clairvoyant-token'], this.token)) return true
     const q = url.searchParams.get('token')
     return q ? safeEqual(q, this.token) : false
   }
@@ -477,7 +477,7 @@ export class PhoneHub {
         200,
         {
           status: 'ok',
-          name: 'visionclaude',
+          name: 'clairvoyant',
           mode: this.mode,
           version: VERSION,
           clients: this.clients.size,
@@ -679,7 +679,7 @@ export class PhoneHub {
       type: 'status',
       status: 'connected',
       mode: this.mode,
-      server: 'visionclaude',
+      server: 'clairvoyant',
       server_version: VERSION,
       claude_connected: Boolean(this.claudeStatus().connected),
       features: ['split_audio', 'permission_relay', 'capture', 'notice', 'ack'],

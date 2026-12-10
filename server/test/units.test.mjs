@@ -20,7 +20,7 @@ describe('QR encoder', () => {
   })
 
   it('fits a pairing link and renders SVG', () => {
-    const uri = 'visionclaude://pair?h=192.168.1.123&p=18790&t=0123456789abcdef0123456789abcdef&n=DESKTOP-ABC123'
+    const uri = 'clairvoyant://pair?h=192.168.1.123&p=18790&t=0123456789abcdef0123456789abcdef&n=DESKTOP-ABC123'
     const q = encodeQr(uri, { ecc: 'M' })
     assert.ok(q.version <= 7)
     assert.equal(q.size, q.version * 4 + 17)

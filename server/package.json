@@ -1,7 +1,7 @@
 {
-  "name": "visionclaude-server",
+  "name": "clairvoyant-server",
   "version": "1.0.0",
-  "description": "VisionClaude server for Windows, Linux and macOS: connects an Android phone or Meta Ray-Ban glasses to Claude Code (channel) or the Claude API (gateway).",
+  "description": "Clairvoyant server for Windows, Linux and macOS: connects an Android phone or Meta Ray-Ban glasses to Claude Code (channel) or the Claude API (gateway).",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "node": ">=20"
   },
   "bin": {
-    "visionclaude-channel": "src/channel.mjs"
+    "clairvoyant-channel": "src/channel.mjs"
   },
   "scripts": {
     "channel": "node src/channel.mjs",

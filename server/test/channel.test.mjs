@@ -21,10 +21,10 @@ describe('channel mode', () => {
     home = tempHome()
     base = `http://127.0.0.1:${port}`
     claude = new StdioPeer(join(SERVER_DIR, 'src', 'channel.mjs'), {
-      VISIONCLAUDE_HOME: home,
-      VISIONCLAUDE_PORT: String(port),
-      VISIONCLAUDE_BIND: '127.0.0.1',
-      VISIONCLAUDE_OPEN_DASHBOARD: '0',
+      CLAIRVOYANT_HOME: home,
+      CLAIRVOYANT_PORT: String(port),
+      CLAIRVOYANT_BIND: '127.0.0.1',
+      CLAIRVOYANT_OPEN_DASHBOARD: '0',
       ELEVENLABS_API_KEY: '',
     })
   })
@@ -44,7 +44,7 @@ describe('channel mode', () => {
     assert.deepEqual(init.capabilities.experimental['claude/channel'], {})
     assert.deepEqual(init.capabilities.experimental['claude/channel/permission'], {})
     assert.ok(init.capabilities.tools)
-    assert.equal(init.serverInfo.name, 'visionclaude')
+    assert.equal(init.serverInfo.name, 'clairvoyant')
     assert.match(init.instructions, /reply tool/)
     claude.notify('notifications/initialized', {})
 
@@ -97,7 +97,7 @@ describe('channel mode', () => {
 
   it('pushes a phone message with a photo into the session', async () => {
     phone = await connectPhone(`ws://127.0.0.1:${port}/ws?token=${token}`, {
-      app: 'visionclaude-android',
+      app: 'clairvoyant-android',
       version: 'test',
       device: 'Test Phone',
       platform: 'android',

@@ -60,10 +60,10 @@ rpc.start()
     gateway = spawn(process.execPath, [join(SERVER_DIR, 'src', 'gateway.mjs'), '--no-open'], {
       env: {
         ...process.env,
-        VISIONCLAUDE_HOME: home,
-        VISIONCLAUDE_PORT: String(port),
-        VISIONCLAUDE_BIND: '127.0.0.1',
-        VISIONCLAUDE_MCP_CONFIG: mcpConfig,
+        CLAIRVOYANT_HOME: home,
+        CLAIRVOYANT_PORT: String(port),
+        CLAIRVOYANT_BIND: '127.0.0.1',
+        CLAIRVOYANT_MCP_CONFIG: mcpConfig,
         ANTHROPIC_API_KEY: 'test-key',
         ANTHROPIC_BASE_URL: `http://127.0.0.1:${api.address().port}`,
         ELEVENLABS_API_KEY: '',
@@ -83,7 +83,7 @@ rpc.start()
   it('connects MCP servers and answers a phone message using a tool', async () => {
     assert.match(gatewayLog, /fake-weather: 1 tool/)
     const token = readFileSync(join(home, '.channel-token'), 'utf8').trim()
-    phone = await connectPhone(`ws://127.0.0.1:${port}/ws?token=${token}`, { app: 'visionclaude-android', features: ['split_audio', 'ack'] })
+    phone = await connectPhone(`ws://127.0.0.1:${port}/ws?token=${token}`, { app: 'clairvoyant-android', features: ['split_audio', 'ack'] })
     phone.send({ type: 'message', id: 'g-1', text: 'Is it sunny?', source: 'android', image: fakeJpeg().toString('base64') })
     const reply = await phone.next('reply', m => m.reply_to === 'g-1', 10000)
     assert.equal(reply.text, 'It says: Sunny in Lombard.')

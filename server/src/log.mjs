@@ -1,5 +1,5 @@
 // Logging that never touches stdout: in channel mode stdout carries the MCP protocol.
-// Lines go to stderr and to ~/.claude/channels/visionclaude/server.log (rotated at 1 MB).
+// Lines go to stderr and to ~/.claude/channels/clairvoyant/server.log (rotated at 1 MB).
 
 import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -27,7 +27,7 @@ function writeFileLine(line) {
 
 export function log(...parts) {
   const text = parts.map(p => (typeof p === 'string' ? p : p instanceof Error ? p.stack || p.message : JSON.stringify(p))).join(' ')
-  const line = `[visionclaude] ${text}`
+  const line = `[clairvoyant] ${text}`
   process.stderr.write(line + '\n')
   writeFileLine(`${new Date().toISOString()} ${text}`)
 }

@@ -12,7 +12,7 @@ cd server && npm run doctor
 2. **Right address.** The dashboard lists every address of the computer; pick the one on your Wi-Fi or Ethernet (usually `192.168.x.x` or `10.x.x.x`) and scan the QR code again. VPN, Docker, Hyper-V and WSL adapters are not reachable from the phone.
 3. **Windows Firewall.** Run `scripts\setup.cmd` and let it add the rule, or in an administrator PowerShell:
    ```powershell
-   New-NetFirewallRule -DisplayName "VisionClaude (18790)" -Direction Inbound -Protocol TCP -LocalPort 18790 -Action Allow -Profile Private
+   New-NetFirewallRule -DisplayName "Clairvoyant (18790)" -Direction Inbound -Protocol TCP -LocalPort 18790 -Action Allow -Profile Private
    ```
 4. **Network marked Public (Windows).** Windows blocks incoming connections on Public networks. Settings → Network & internet → your Wi-Fi → Network profile type → **Private**, or:
    ```powershell
@@ -35,12 +35,12 @@ A phone usually cannot reach a server inside WSL 2. Either:
 
 ## Connected, but Claude never answers
 
-- Claude Code must be started **with the channel flag**: `scripts\start.cmd` / `./scripts/start.sh`, or `claude --dangerously-load-development-channels server:visionclaude`. A normal `claude` session starts the server (so the phone connects) but ignores its messages.
+- Claude Code must be started **with the channel flag**: `scripts\start.cmd` / `./scripts/start.sh`, or `claude --dangerously-load-development-channels server:clairvoyant`. A normal `claude` session starts the server (so the phone connects) but ignores its messages.
 - Start it **in the project folder** (where `.mcp.json` is).
-- Accept the three startup prompts: trust the folder, use the `visionclaude` MCP server, and "I am using this for local development".
+- Accept the three startup prompts: trust the folder, use the `clairvoyant` MCP server, and "I am using this for local development".
 - Look at the terminal: if Claude Code is waiting on a permission prompt, answer it there or on the phone.
 - Team/Enterprise plans: an admin must enable channels for your organization.
-- Run `/mcp` inside Claude Code; `visionclaude` should be connected. For details: `claude --debug --dangerously-load-development-channels server:visionclaude`, and the server log at `~/.claude/channels/visionclaude/server.log`.
+- Run `/mcp` inside Claude Code; `clairvoyant` should be connected. For details: `claude --debug --dangerously-load-development-channels server:clairvoyant`, and the server log at `~/.claude/channels/clairvoyant/server.log`.
 
 ## "Port 18790 is already in use"
 
@@ -57,7 +57,7 @@ Find the process: Windows `Get-NetTCPConnection -LocalPort 18790 | Select Owning
 
 ## With the screen off
 
-While connected, the app runs a foreground service (the "VisionClaude is listening" notification), which Android requires for the microphone in the background. Allow notifications for it. Some phones (Samsung, Xiaomi, OnePlus…) also kill background apps aggressively: set VisionClaude's battery usage to **Unrestricted**. Or turn on *Keep screen on while connected*.
+While connected, the app runs a foreground service (the "Clairvoyant is listening" notification), which Android requires for the microphone in the background. Allow notifications for it. Some phones (Samsung, Xiaomi, OnePlus…) also kill background apps aggressively: set Clairvoyant's battery usage to **Unrestricted**. Or turn on *Keep screen on while connected*.
 
 ## Voice replies
 

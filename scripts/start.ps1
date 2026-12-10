@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Starts Claude Code with the VisionClaude channel (Windows).
+  Starts Claude Code with the Clairvoyant channel (Windows).
 
 .PARAMETER Mode
   ask    (default) Claude Code asks before risky actions; prompts also appear on the phone.
@@ -29,13 +29,13 @@ if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
 }
 
 Set-Location $Root
-$cliArgs = @('--dangerously-load-development-channels', 'server:visionclaude')
+$cliArgs = @('--dangerously-load-development-channels', 'server:clairvoyant')
 switch ($Mode) {
   'auto' { $cliArgs += @('--permission-mode', 'auto') }
   'bypass' { $cliArgs += '--dangerously-skip-permissions' }
 }
 if ($Extra) { $cliArgs += $Extra }
 
-Write-Host "Starting Claude Code with VisionClaude ($Mode mode). Dashboard: http://localhost:18790" -ForegroundColor DarkYellow
+Write-Host "Starting Claude Code with Clairvoyant ($Mode mode). Dashboard: http://localhost:18790" -ForegroundColor DarkYellow
 Write-Host 'Claude Code will ask you to confirm the development channel: choose "I am using this for local development".'
 & claude @cliArgs

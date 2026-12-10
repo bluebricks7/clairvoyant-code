@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// VisionClaude channel for Claude Code (Windows, Linux and macOS).
+// Clairvoyant channel for Claude Code (Windows, Linux and macOS).
 //
 // Claude Code starts this file as an MCP server (see .mcp.json) when you run:
-//   claude --dangerously-load-development-channels server:visionclaude
+//   claude --dangerously-load-development-channels server:clairvoyant
 // Phone messages are pushed into the session as channel events; Claude answers
 // with the reply tool, and tool-approval prompts can be relayed to the phone.
 
@@ -14,9 +14,9 @@ import { candidateAddresses, openBrowser } from './lib/net.mjs'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   process.stderr.write(
-    'VisionClaude channel server. Claude Code starts it for you; see README.md.\n' +
-      'Environment: VISIONCLAUDE_PORT (18790), VISIONCLAUDE_BIND (0.0.0.0), VISIONCLAUDE_TOKEN,\n' +
-      'VISIONCLAUDE_PERMISSION_RELAY (1), VISIONCLAUDE_OPEN_DASHBOARD (auto), ELEVENLABS_API_KEY.\n',
+    'Clairvoyant channel server. Claude Code starts it for you; see README.md.\n' +
+      'Environment: CLAIRVOYANT_PORT (18790), CLAIRVOYANT_BIND (0.0.0.0), CLAIRVOYANT_TOKEN,\n' +
+      'CLAIRVOYANT_PERMISSION_RELAY (1), CLAIRVOYANT_OPEN_DASHBOARD (auto), ELEVENLABS_API_KEY.\n',
   )
   process.exit(0)
 }
@@ -25,13 +25,13 @@ loadEnvFiles()
 ensureDirs()
 pruneOldFiles()
 
-const PORT = envInt('VISIONCLAUDE_PORT', 18790)
-const RELAY = envBool('VISIONCLAUDE_PERMISSION_RELAY', true)
+const PORT = envInt('CLAIRVOYANT_PORT', 18790)
+const RELAY = envBool('CLAIRVOYANT_PERMISSION_RELAY', true)
 
 const INSTRUCTIONS = [
-  "VisionClaude connects the user's phone camera, microphone and speaker (or Meta Ray-Ban glasses) to this session.",
+  "Clairvoyant connects the user's phone camera, microphone and speaker (or Meta Ray-Ban glasses) to this session.",
   '',
-  'Messages from the user arrive as <channel source="visionclaude" message_id="..." device="..." ...>.',
+  'Messages from the user arrive as <channel source="clairvoyant" message_id="..." device="..." ...>.',
   'The text is speech-to-text, so expect small transcription mistakes and read for intent.',
   '- If the tag has image_path, it is a photo of what the user is looking at right now. Use the Read tool on that path before answering anything visual.',
   '- If the tag has mode="...", the user picked a specialist mode in the app; follow the mode instructions included in the message.',
@@ -109,7 +109,7 @@ function claudeStatus() {
 const hub = new PhoneHub({
   mode: 'channel',
   port: PORT,
-  bind: process.env.VISIONCLAUDE_BIND || '0.0.0.0',
+  bind: process.env.CLAIRVOYANT_BIND || '0.0.0.0',
   token: loadOrCreateToken(),
   relayPermissions: RELAY,
   claudeStatus,
@@ -156,8 +156,8 @@ function textResult(text, isError = false) {
 function hubProblem() {
   if (hub.listening) return null
   return (
-    `The VisionClaude phone server is not running (${hub.listenError ?? 'not started'}). ` +
-    `Another Claude Code session may already own port ${PORT}; close it or set VISIONCLAUDE_PORT.`
+    `The Clairvoyant phone server is not running (${hub.listenError ?? 'not started'}). ` +
+    `Another Claude Code session may already own port ${PORT}; close it or set CLAIRVOYANT_PORT.`
   )
 }
 
@@ -173,7 +173,7 @@ rpc.onRequest('initialize', params => {
         ...(RELAY ? { 'claude/channel/permission': {} } : {}),
       },
     },
-    serverInfo: { name: 'visionclaude', title: 'VisionClaude', version: VERSION },
+    serverInfo: { name: 'clairvoyant', title: 'Clairvoyant', version: VERSION },
     instructions: INSTRUCTIONS,
   }
 })
@@ -267,12 +267,12 @@ rpc.start()
 const started = await hub.start()
 if (started.ok) {
   const best = candidateAddresses()[0]?.address ?? 'this-computer'
-  log(`🚀 VisionClaude ${VERSION} channel listening on port ${PORT}`)
+  log(`🚀 Clairvoyant ${VERSION} channel listening on port ${PORT}`)
   log(`   Dashboard (pair your phone here): http://localhost:${PORT}`)
   log(`   Phone address: ${best}:${PORT}`)
   log(`   Voice: ${hub.tts.enabled ? 'ElevenLabs' : 'phone text-to-speech'} · permission relay: ${RELAY ? 'on' : 'off'}`)
-  const openSetting = process.env.VISIONCLAUDE_OPEN_DASHBOARD
-  const shouldOpen = openSetting === undefined || openSetting === '' ? !loadSettings().firstPairedAt : envBool('VISIONCLAUDE_OPEN_DASHBOARD', false)
+  const openSetting = process.env.CLAIRVOYANT_OPEN_DASHBOARD
+  const shouldOpen = openSetting === undefined || openSetting === '' ? !loadSettings().firstPairedAt : envBool('CLAIRVOYANT_OPEN_DASHBOARD', false)
   // Wait a moment: `claude mcp list` health checks start and stop this server within a
   // second, and those should not pop open a browser tab.
   if (shouldOpen) {

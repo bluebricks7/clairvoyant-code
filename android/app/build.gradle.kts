@@ -14,11 +14,11 @@ val localProperties =
     }
 
 android {
-  namespace = "com.visionclaude.android"
+  namespace = "io.github.bluebricks7.clairvoyant"
   compileSdk = 36
 
   defaultConfig {
-    applicationId = "com.visionclaude.android"
+    applicationId = "io.github.bluebricks7.clairvoyant"
     minSdk = 26
     targetSdk = 36
     versionCode = 1

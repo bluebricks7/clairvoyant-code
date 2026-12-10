@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VisionClaude · Dashboard</title>
+<title>Clairvoyant · Dashboard</title>
 <style>
   :root {
     --bg: #0b0b0c; --panel: #131315; --line: #26262a; --text: #d6d6d8; --dim: #8a8a90;
@@ -57,7 +57,7 @@
 </head>
 <body>
 <header>
-  <h1>VISIONCLAUDE</h1>
+  <h1>CLAIRVOYANT</h1>
   <span class="tag">phone camera + voice → Claude · Windows · Linux · macOS</span>
 </header>
 <main>
@@ -79,7 +79,7 @@
       <div class="steps">
         <ol>
           <li>Phone and computer on the same Wi-Fi.</li>
-          <li>Open VisionClaude on the phone → <b>Scan pairing code</b>.</li>
+          <li>Open Clairvoyant on the phone → <b>Scan pairing code</b>.</li>
           <li>Point it at this code. Done.</li>
         </ol>
         <div class="note">Address used in the code:</div>
@@ -133,7 +133,7 @@
     <div id="ref"></div>
   </section>
 </main>
-<footer>VisionClaude for Android · MIT licensed · not affiliated with Anthropic, Meta or ElevenLabs.</footer>
+<footer>Clairvoyant · MIT licensed · not affiliated with Anthropic, Meta or ElevenLabs.</footer>
 
 <script>
 const $ = id => document.getElementById(id)
@@ -173,7 +173,7 @@ function render(s) {
   $('hostport').textContent = `${ip}:${s.port}`
   const qrSrc = `/api/pairing.svg?ip=${encodeURIComponent(ip)}&t=${token.slice(0, 6)}`
   if ($('qr').getAttribute('src') !== qrSrc) $('qr').setAttribute('src', qrSrc)
-  $('token').textContent = token || '(open this page on the computer running VisionClaude)'
+  $('token').textContent = token || '(open this page on the computer running Clairvoyant)'
 
   const warn = []
   if (s.wsl) warn.push('This server runs inside WSL. Phones usually cannot reach it. Run it with Windows Node.js, or enable WSL mirrored networking (see Quick reference).')
@@ -243,7 +243,7 @@ const REF = {
   win: `<b>Start (PowerShell, in the project folder)</b><code class="cmd">.\\scripts\\start.ps1            # asks before each action
 .\\scripts\\start.ps1 -Mode auto  # Claude Code auto mode
 .\\scripts\\start.ps1 -Mode bypass # no prompts at all (careful)</code>
-<b>Phone cannot connect?</b> Allow the port (PowerShell as administrator) and set your Wi-Fi to Private:<code class="cmd">New-NetFirewallRule -DisplayName "VisionClaude" -Direction Inbound -Protocol TCP -LocalPort PORT -Action Allow -Profile Private</code>
+<b>Phone cannot connect?</b> Allow the port (PowerShell as administrator) and set your Wi-Fi to Private:<code class="cmd">New-NetFirewallRule -DisplayName "Clairvoyant" -Direction Inbound -Protocol TCP -LocalPort PORT -Action Allow -Profile Private</code>
 <b>Port busy?</b><code class="cmd">Get-NetTCPConnection -LocalPort PORT | Select-Object OwningProcess
 Stop-Process -Id &lt;pid&gt;</code>
 <b>Using WSL?</b> Run the server with Windows Node, or add to <code>%UserProfile%\\.wslconfig</code>:<code class="cmd">[wsl2]

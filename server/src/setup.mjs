@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Registers the VisionClaude channel with Claude Code for a project folder.
+// Registers the Clairvoyant channel with Claude Code for a project folder.
 // Writes <project>/.mcp.json and <project>/.claude/settings.local.json, merging
 // with whatever is already there. Called by scripts/setup.ps1 and scripts/setup.sh.
 //
@@ -40,10 +40,10 @@ mkdirSync(project, { recursive: true })
 const mcpFile = join(project, '.mcp.json')
 const mcp = readJson(mcpFile)
 mcp.mcpServers ??= {}
-mcp.mcpServers.visionclaude = {
+mcp.mcpServers.clairvoyant = {
   command: 'node',
   args: [channelScript],
-  ...(port ? { env: { VISIONCLAUDE_PORT: String(port) } } : {}),
+  ...(port ? { env: { CLAIRVOYANT_PORT: String(port) } } : {}),
 }
 writeJson(mcpFile, mcp)
 
@@ -56,16 +56,16 @@ const settings = readJson(settingsFile)
 settings.permissions ??= {}
 const allow = new Set(settings.permissions.allow ?? [])
 for (const rule of [
-  'mcp__visionclaude__reply',
-  'mcp__visionclaude__edit_message',
-  'mcp__visionclaude__capture_frame',
-  'Read(~/.claude/channels/visionclaude/**)',
+  'mcp__clairvoyant__reply',
+  'mcp__clairvoyant__edit_message',
+  'mcp__clairvoyant__capture_frame',
+  'Read(~/.claude/channels/clairvoyant/**)',
 ]) {
   allow.add(rule)
 }
 settings.permissions.allow = [...allow]
 const enabled = new Set(settings.enabledMcpjsonServers ?? [])
-enabled.add('visionclaude')
+enabled.add('clairvoyant')
 settings.enabledMcpjsonServers = [...enabled]
 writeJson(settingsFile, settings)
 
@@ -73,7 +73,7 @@ process.stdout.write(
   [
     `  ✓ ${mcpFile}`,
     `  ✓ ${settingsFile}`,
-    `    (allows VisionClaude's reply/capture tools and reading phone photos without prompts)`,
+    `    (allows Clairvoyant's reply/capture tools and reading phone photos without prompts)`,
     '',
   ].join('\n'),
 )
