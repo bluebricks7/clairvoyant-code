@@ -11,6 +11,8 @@ Android phone / Ray-Ban glasses ──Wi-Fi──▶ Clairvoyant server ──st
         └──────────── spoken reply, approval prompts, "take another look" ◀─────┘
 ```
 
+> **Status:** v1.0.0 builds and passes its tests, but has not yet been run on a real phone or real glasses. If you try it, [FIRST-RUN.md](docs/FIRST-RUN.md) walks through it one link at a time, and the [roadmap](docs/ROADMAP.md) says what comes next.
+
 ## What you get
 
 - **Android app** (Kotlin, Jetpack Compose): phone camera (CameraX), on-device speech recognition, spoken replies, hands-free conversation loop, tap to interrupt, specialist modes (Mechanic, HVAC, Electrician…), QR/barcode detection, and a foreground service so it keeps working with the screen off.
@@ -52,6 +54,8 @@ Android phone / Ray-Ban glasses ──Wi-Fi──▶ Clairvoyant server ──st
    Confirm the development-channel prompt with **"I am using this for local development"**. The dashboard opens at <http://localhost:18790>.
 4. **Install the app** on your phone (see [Get the Android app](#get-the-android-app)), open it, allow camera and microphone, and **point it at the QR code** on the dashboard.
 5. Say **"What am I looking at?"**
+
+First time? [docs/FIRST-RUN.md](docs/FIRST-RUN.md) checks each link in order, starting with `scripts\phone-sim.cmd --check`, which tells you whether Claude Code is listening before you pick up the phone.
 
 ## Quick start: Linux or macOS
 
@@ -119,6 +123,12 @@ npm run gateway
 npm run echo            # Windows: scripts\echo-test.cmd
 ```
 
+**Phone simulator (no phone):** plays the phone from your computer's terminal, against any of the modes above. `--check` reports whether the server is up and Claude Code is attached; `--photo <file>` sends a picture with every message; Claude's approval prompts appear as `Allow? (y/n)`.
+```bash
+npm run phone-sim -- --check          # Windows: scripts\phone-sim.cmd --check
+npm run phone-sim -- --photo desk.jpg # then type "What am I looking at?"
+```
+
 **Doctor:** `npm run doctor` (in `server/`) checks Node, Claude Code, the port, your network addresses, WSL and the firewall, and tells you what to fix.
 
 ## Security
@@ -140,16 +150,17 @@ server/            Node.js server (no dependencies)
   src/channel.mjs    Claude Code channel (MCP over stdio) + phone hub
   src/gateway.mjs    standalone mode using the Claude API
   src/echo.mjs       link test
+  src/phone-sim.mjs  plays the phone from a terminal
   src/hub.mjs        HTTP + WebSocket server, dashboard API, pairing, permission relay
   src/lib/           WebSocket, MCP, QR code, TTS, network helpers
   public/            dashboard
-  test/              31 tests: npm test
+  test/              38 tests: npm test
 android/           Android app (Kotlin + Compose)
   app/src/main       app code
   app/src/glasses    Meta Ray-Ban support (Wearables Device Access Toolkit)
   app/src/standard   stub for the phone-only build
 scripts/           setup/start for Windows (.ps1/.cmd) and Linux/macOS (.sh)
-docs/              setup details, glasses, protocol, troubleshooting
+docs/              first run, architecture, roadmap, glasses, protocol, troubleshooting
 ```
 
 ## Credits and license
