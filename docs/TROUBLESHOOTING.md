@@ -35,6 +35,7 @@ A phone usually cannot reach a server inside WSL 2. Either:
 
 ## Connected, but Claude never answers
 
+- First rule out the phone: `scripts\phone-sim.cmd --check` (Linux: `./scripts/phone-sim.sh --check`). If it says *Claude Code NOT connected*, the problem is on the computer, so the points below apply.
 - Claude Code must be started **with the channel flag**: `scripts\start.cmd` / `./scripts/start.sh`, or `claude --dangerously-load-development-channels server:clairvoyant`. A normal `claude` session starts the server (so the phone connects) but ignores its messages.
 - Start it **in the project folder** (where `.mcp.json` is).
 - Accept the three startup prompts: trust the folder, use the `clairvoyant` MCP server, and "I am using this for local development".

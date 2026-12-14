@@ -15,6 +15,7 @@
     "channel": "node src/channel.mjs",
     "gateway": "node src/gateway.mjs",
     "echo": "node src/echo.mjs",
+    "phone-sim": "node src/phone-sim.mjs",
     "doctor": "node src/doctor.mjs",
     "test": "node --test"
   }
