@@ -2,7 +2,10 @@ package io.github.bluebricks7.clairvoyant.speech
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -41,10 +44,20 @@ class SpeechInput(private val context: Context) {
   private var recognizer: SpeechRecognizer? = null
   private var lastPartial = ""
 
+  private val audio = context.getSystemService(AudioManager::class.java)
+  private val main = Handler(Looper.getMainLooper())
+  /** Streams this class muted to hide the start beep; only these get unmuted. */
+  private val mutedByUs = mutableSetOf<Int>()
+  private val unmuteRunnable = Runnable { unmuteStartSound() }
+
   val isAvailable: Boolean
     get() = SpeechRecognizer.isRecognitionAvailable(context)
 
-  fun start(languageTag: String, preferOffline: Boolean = false) {
+  /**
+   * [muteStartSound] hides the recognizer's start beep. Android has no switch for it, so the
+   * streams the beep may play on are muted briefly and restored once the mic is ready.
+   */
+  fun start(languageTag: String, preferOffline: Boolean = false, muteStartSound: Boolean = false) {
     if (!isAvailable) {
       onSpeech?.invoke(Event.Failed(-1, "No speech recognizer on this phone. Install or enable the Google app."))
       return
@@ -64,11 +77,13 @@ class SpeechInput(private val context: Context) {
           if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
     lastPartial = ""
+    if (muteStartSound) muteStartSound()
     try {
       r.startListening(intent)
       _listening.value = true
     } catch (e: Exception) {
       Log.w(TAG, "startListening failed", e)
+      unmuteStartSound()
       destroy()
       onSpeech?.invoke(Event.Failed(-2, e.message ?: "Could not start listening"))
     }
@@ -81,6 +96,7 @@ class SpeechInput(private val context: Context) {
 
   /** Stops without a result. */
   fun cancel() {
+    unmuteStartSound()
     if (_listening.value) {
       recognizer?.cancel()
       _listening.value = false
@@ -89,6 +105,7 @@ class SpeechInput(private val context: Context) {
   }
 
   fun destroy() {
+    unmuteStartSound()
     runCatching { recognizer?.destroy() }
     recognizer = null
     _listening.value = false
@@ -98,6 +115,11 @@ class SpeechInput(private val context: Context) {
   private val listener =
       object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
+          // The beep plays around now; give it a moment to finish before restoring sound.
+          if (mutedByUs.isNotEmpty()) {
+            main.removeCallbacks(unmuteRunnable)
+            main.postDelayed(unmuteRunnable, UNMUTE_AFTER_READY_MS)
+          }
           onSpeech?.invoke(Event.Ready)
         }
 
@@ -115,6 +137,7 @@ class SpeechInput(private val context: Context) {
         }
 
         override fun onError(error: Int) {
+          unmuteStartSound()
           _listening.value = false
           _level.value = 0f
           when (error) {
@@ -131,6 +154,7 @@ class SpeechInput(private val context: Context) {
         }
 
         override fun onResults(results: Bundle?) {
+          unmuteStartSound()
           _listening.value = false
           _level.value = 0f
           val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim().orEmpty()
@@ -160,7 +184,35 @@ class SpeechInput(private val context: Context) {
         else -> "Speech recognition error $error"
       }
 
+  private fun muteStartSound() {
+    val am = audio ?: return
+    for (stream in BEEP_STREAMS) {
+      if (stream in mutedByUs) continue
+      // Leave streams the user muted alone; Do Not Disturb can refuse some streams.
+      if (am.isStreamMute(stream)) continue
+      runCatching { am.adjustStreamVolume(stream, AudioManager.ADJUST_MUTE, 0) }
+          .onSuccess { mutedByUs += stream }
+          .onFailure { Log.w(TAG, "could not mute stream $stream", it) }
+    }
+    // Never leave sound off, even if the recognizer never reports back.
+    main.removeCallbacks(unmuteRunnable)
+    main.postDelayed(unmuteRunnable, UNMUTE_FAILSAFE_MS)
+  }
+
+  private fun unmuteStartSound() {
+    main.removeCallbacks(unmuteRunnable)
+    val am = audio ?: run { mutedByUs.clear(); return }
+    for (stream in mutedByUs) {
+      runCatching { am.adjustStreamVolume(stream, AudioManager.ADJUST_UNMUTE, 0) }
+    }
+    mutedByUs.clear()
+  }
+
   companion object {
     private const val TAG = "SpeechInput"
+    /** Recognizers play their start sound on one of these, depending on phone and app version. */
+    private val BEEP_STREAMS = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM)
+    private const val UNMUTE_AFTER_READY_MS = 400L
+    private const val UNMUTE_FAILSAFE_MS = 2_500L
   }
 }

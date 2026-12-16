@@ -1,6 +1,7 @@
 package io.github.bluebricks7.clairvoyant
 
 import io.github.bluebricks7.clairvoyant.data.PairingParser
+import io.github.bluebricks7.clairvoyant.session.HandsFreePolicy
 import io.github.bluebricks7.clairvoyant.session.VoiceCommands
 import io.github.bluebricks7.clairvoyant.session.VoiceCommands.Verdict
 import org.junit.Assert.assertEquals
@@ -62,5 +63,16 @@ class LogicTest {
   fun detectsStopListening() {
     assertTrue(VoiceCommands.isStopListening("Stop listening."))
     assertFalse(VoiceCommands.isStopListening("stop the timer at five"))
+  }
+
+  @Test
+  fun handsFreeStopsAfterTheChosenQuietTime() {
+    assertTrue(HandsFreePolicy.keepListening(0, 59_000, 1))
+    assertFalse(HandsFreePolicy.keepListening(0, 60_000, 1))
+    assertTrue(HandsFreePolicy.keepListening(1_000, 300_999, 5))
+    assertFalse(HandsFreePolicy.keepListening(1_000, 301_000, 5))
+    assertTrue(HandsFreePolicy.keepListening(0, 24 * 3_600_000L, 0))
+    assertEquals("Until I say stop", HandsFreePolicy.describe(0))
+    assertEquals("1 minute", HandsFreePolicy.describe(1))
   }
 }

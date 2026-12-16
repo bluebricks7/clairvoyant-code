@@ -67,6 +67,7 @@ import io.github.bluebricks7.clairvoyant.data.GlassesQuality
 import io.github.bluebricks7.clairvoyant.data.Pairing
 import io.github.bluebricks7.clairvoyant.data.PairingParser
 import io.github.bluebricks7.clairvoyant.net.LinkState
+import io.github.bluebricks7.clairvoyant.session.HandsFreePolicy
 import io.github.bluebricks7.clairvoyant.session.SessionController
 import kotlinx.coroutines.launch
 
@@ -214,6 +215,18 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
 
       item { Section("Voice") }
       item { Toggle("Hands-free conversation", "Listen again after every reply", settings.handsFree) { v -> update { it.copy(handsFree = v) } } }
+      item {
+        ChoiceRow(
+            "Keep listening through silence for",
+            HandsFreePolicy.IDLE_CHOICES.map { it to HandsFreePolicy.describe(it) },
+            settings.handsFreeIdleMinutes,
+        ) { value -> update { it.copy(handsFreeIdleMinutes = value) } }
+      }
+      item {
+        Toggle("Quiet re-listening", "No beep each time the mic restarts during silence", settings.quietRelisten) { v ->
+          update { it.copy(quietRelisten = v) }
+        }
+      }
       item { Toggle("Speak replies", null, settings.speakReplies) { v -> update { it.copy(speakReplies = v) } } }
       item {
         Toggle("Use the computer's ElevenLabs voice", "Falls back to the phone voice when not set up on the dashboard", settings.useServerVoice) { v ->

@@ -22,6 +22,10 @@ data class AppSettings(
     val maxImageEdge: Int = 1280,
     val jpegQuality: Int = 80,
     val handsFree: Boolean = true,
+    /** Minutes of silence before hands-free pauses; 0 keeps listening until "stop listening". */
+    val handsFreeIdleMinutes: Int = 5,
+    /** Mute the recognizer's start beep when hands-free re-listens after silence. */
+    val quietRelisten: Boolean = true,
     val speakReplies: Boolean = true,
     val useServerVoice: Boolean = true,
     val speechLanguage: String = "",
@@ -76,6 +80,8 @@ class SettingsStore(context: Context) {
         maxImageEdge = prefs.getInt("maxImageEdge", d.maxImageEdge),
         jpegQuality = prefs.getInt("jpegQuality", d.jpegQuality),
         handsFree = prefs.getBoolean("handsFree", d.handsFree),
+        handsFreeIdleMinutes = prefs.getInt("handsFreeIdleMinutes", d.handsFreeIdleMinutes),
+        quietRelisten = prefs.getBoolean("quietRelisten", d.quietRelisten),
         speakReplies = prefs.getBoolean("speakReplies", d.speakReplies),
         useServerVoice = prefs.getBoolean("useServerVoice", d.useServerVoice),
         speechLanguage = prefs.getString("speechLanguage", d.speechLanguage) ?: d.speechLanguage,
@@ -102,6 +108,8 @@ class SettingsStore(context: Context) {
         .putInt("maxImageEdge", s.maxImageEdge)
         .putInt("jpegQuality", s.jpegQuality)
         .putBoolean("handsFree", s.handsFree)
+        .putInt("handsFreeIdleMinutes", s.handsFreeIdleMinutes)
+        .putBoolean("quietRelisten", s.quietRelisten)
         .putBoolean("speakReplies", s.speakReplies)
         .putBoolean("useServerVoice", s.useServerVoice)
         .putString("speechLanguage", s.speechLanguage)

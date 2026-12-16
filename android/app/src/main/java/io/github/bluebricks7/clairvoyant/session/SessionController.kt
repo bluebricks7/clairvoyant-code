@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -66,7 +67,8 @@ class SessionController(private val app: Application) {
 
   private var awaitingApproval = false
   private var approvalRetries = 0
-  private var silenceStreak = 0
+  /** When the current stretch of hands-free silence began (elapsedRealtime), or 0. */
+  private var quietSince = 0L
   private var replyTimeout: Job? = null
   private var bannerJob: Job? = null
   private var toastJob: Job? = null
@@ -146,7 +148,7 @@ class SessionController(private val app: Application) {
 
   /** The big microphone button. */
   fun micPressed() {
-    silenceStreak = 0
+    quietSince = 0L
     when (_ui.value.phase) {
       Phase.SPEAKING -> {
         speechOut.stop(notify = false)
@@ -157,7 +159,8 @@ class SessionController(private val app: Application) {
     }
   }
 
-  fun startListening(forApproval: Boolean = false) {
+  /** [quiet] re-listens after silence without the recognizer's start beep (if enabled). */
+  fun startListening(forApproval: Boolean = false, quiet: Boolean = false) {
     if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
       showBanner("Allow microphone access to talk to Claude.")
       return
@@ -165,6 +168,7 @@ class SessionController(private val app: Application) {
     if (speechOut.speaking.value) speechOut.stop(notify = false)
     awaitingApproval = forApproval
     val s = settings.current
+    val muteBeep = quiet && s.quietRelisten
     val wantsBluetooth = s.useBluetoothMic && (s.frameSource == FrameSourceKind.GLASSES || routing.bluetoothHeadsetConnected())
     val btName = if (wantsBluetooth) routing.useBluetoothMic() else null
     _ui.update { it.copy(phase = Phase.LISTENING, partialSpeech = "", bluetoothMic = btName) }
@@ -172,10 +176,10 @@ class SessionController(private val app: Application) {
       // The Bluetooth audio link needs a moment before the mic carries sound.
       scope.launch {
         delay(700)
-        if (_ui.value.phase == Phase.LISTENING) speechIn.start(s.speechLanguage)
+        if (_ui.value.phase == Phase.LISTENING) speechIn.start(s.speechLanguage, muteStartSound = muteBeep)
       }
     } else {
-      speechIn.start(s.speechLanguage)
+      speechIn.start(s.speechLanguage, muteStartSound = muteBeep)
     }
   }
 
@@ -193,7 +197,7 @@ class SessionController(private val app: Application) {
       is SpeechInput.Event.Partial -> _ui.update { it.copy(partialSpeech = event.text) }
       is SpeechInput.Event.Final -> {
         routing.reset()
-        silenceStreak = 0
+        quietSince = 0L
         _ui.update { it.copy(partialSpeech = "") }
         when {
           awaitingApproval -> handleApprovalSpeech(event.text)
@@ -207,17 +211,24 @@ class SessionController(private val app: Application) {
       is SpeechInput.Event.Silence -> {
         routing.reset()
         _ui.update { it.copy(partialSpeech = "") }
-        val handsFree = settings.current.handsFree && link.value == LinkState.CONNECTED
+        val s = settings.current
+        val handsFree = s.handsFree && link.value == LinkState.CONNECTED
+        val now = SystemClock.elapsedRealtime()
+        if (quietSince == 0L) quietSince = now
+        val keepGoing = HandsFreePolicy.keepListening(quietSince, now, s.handsFreeIdleMinutes)
         if (awaitingApproval) {
           handleApprovalSpeech("")
-        } else if (handsFree && _ui.value.phase == Phase.LISTENING && ++silenceStreak < 6) {
+        } else if (handsFree && _ui.value.phase == Phase.LISTENING && keepGoing) {
           scope.launch {
             delay(250)
-            if (_ui.value.phase == Phase.LISTENING) startListening()
+            if (_ui.value.phase == Phase.LISTENING) startListening(quiet = true)
           }
         } else {
           setPhase(Phase.IDLE)
-          if (silenceStreak >= 6) showBanner("Hands-free paused after a quiet minute. Tap the mic to talk.")
+          if (handsFree && !keepGoing) {
+            showBanner("Hands-free paused after ${HandsFreePolicy.describe(s.handsFreeIdleMinutes)} of quiet. Tap the mic to talk.")
+          }
+          quietSince = 0L
         }
       }
       is SpeechInput.Event.Failed -> {
