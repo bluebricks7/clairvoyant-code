@@ -227,7 +227,16 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
         ) { value -> update { it.copy(wakeSensitivity = value) } }
       }
       item { Toggle("Speak replies", null, settings.speakReplies) { v -> update { it.copy(speakReplies = v) } } }
-      item { OutlinedButton(onClick = { controller.testVoice() }) { Text("Test voice") } }
+      item {
+        val label by controller.speechOut.voiceLabel.collectAsStateWithLifecycle()
+        Column {
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { controller.testVoice() }) { Text("Test voice") }
+            OutlinedButton(onClick = { controller.tryNextVoice() }) { Text("Try another voice") }
+          }
+          if (label.isNotBlank()) Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
       item {
         Toggle("Use the computer's ElevenLabs voice", "Falls back to the phone voice when not set up on the dashboard", settings.useServerVoice) { v ->
           update { it.copy(useServerVoice = v) }

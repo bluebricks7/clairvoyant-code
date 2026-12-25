@@ -30,6 +30,8 @@ data class AppSettings(
     val useServerVoice: Boolean = true,
     val speechLanguage: String = "",
     val speechRate: Float = 1.0f,
+    /** A text-to-speech voice, or blank for the most natural one available. */
+    val voiceName: String = "",
     val voiceApprovals: Boolean = true,
     val keepScreenOn: Boolean = true,
     val useBluetoothMic: Boolean = true,
@@ -89,6 +91,7 @@ class SettingsStore(context: Context) {
         useServerVoice = prefs.getBoolean("useServerVoice", d.useServerVoice),
         speechLanguage = prefs.getString("speechLanguage", d.speechLanguage) ?: d.speechLanguage,
         speechRate = prefs.getFloat("speechRate", d.speechRate),
+        voiceName = prefs.getString("voiceName", d.voiceName) ?: d.voiceName,
         voiceApprovals = prefs.getBoolean("voiceApprovals", d.voiceApprovals),
         keepScreenOn = prefs.getBoolean("keepScreenOn", d.keepScreenOn),
         useBluetoothMic = prefs.getBoolean("useBluetoothMic", d.useBluetoothMic),
@@ -117,6 +120,7 @@ class SettingsStore(context: Context) {
         .putBoolean("useServerVoice", s.useServerVoice)
         .putString("speechLanguage", s.speechLanguage)
         .putFloat("speechRate", s.speechRate)
+        .putString("voiceName", s.voiceName)
         .putBoolean("voiceApprovals", s.voiceApprovals)
         .putBoolean("keepScreenOn", s.keepScreenOn)
         .putBoolean("useBluetoothMic", s.useBluetoothMic)

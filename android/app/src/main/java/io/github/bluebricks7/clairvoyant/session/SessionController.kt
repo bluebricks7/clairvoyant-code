@@ -89,7 +89,7 @@ class SessionController(private val app: Application) {
     scope.launch { phoneCamera.codes.collect { onCode(it) } }
     scope.launch {
       settings.state.collect { s ->
-        speechOut.configure(s.speechRate, s.speechLanguage)
+        speechOut.configure(s.speechRate, s.speechLanguage, s.voiceName)
         glasses.keepOn = s.glassesLive
         phoneCamera.scanCodes = s.frameSource == FrameSourceKind.PHONE
         if (s.handsFree) armWake() else disarmWake()
@@ -210,7 +210,7 @@ class SessionController(private val app: Application) {
         scope.launch {
           var heard = false
           try {
-            delay(500) // let the previous audio session finish
+            delay(900) // let the end of a reply finish in full quality
             if (!wake.isModelReady) {
               showBanner("Getting \"Hey Claude\" ready. This downloads about 40 MB, once.")
               wake.ensureModel()
@@ -537,6 +537,17 @@ class SessionController(private val app: Application) {
       wakeJob?.join()
       speakThen("Hello. If you can hear this, Claude's replies are working.", null)
     }
+  }
+
+  fun tryNextVoice() {
+    val next = speechOut.nextVoice()
+    if (next == null) {
+      showBanner("Your phone has only one voice for this language. Add more in its Text-to-speech settings.")
+      return
+    }
+    settings.update { it.copy(voiceName = next) }
+    speechOut.configure(settings.current.speechRate, settings.current.speechLanguage, next)
+    testVoice()
   }
 
   // ── speaking ───────────────────────────────────────────────────────────
