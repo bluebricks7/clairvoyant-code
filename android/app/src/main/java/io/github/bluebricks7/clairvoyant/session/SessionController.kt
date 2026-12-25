@@ -34,6 +34,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -61,6 +62,12 @@ class SessionController(private val app: Application) {
   private val routing = AudioRouting(app)
   private val wake = WakeWordDetector(app)
   private var wakeJob: Job? = null
+  private var wakeProblemShown = false
+
+  /** The answer being spoken may be followed by one more question without "Hey Claude". */
+  private var followUpAfterSpeaking = false
+  private var inFollowUp = false
+  private var followUpsInARow = 0
   val phoneCamera = PhoneCamera(app)
   val glasses: GlassesSource = GlassesFactory.create(app)
 
@@ -170,13 +177,16 @@ class SessionController(private val app: Application) {
     }
   }
 
-  fun startListening(forApproval: Boolean = false) {
+  fun startListening(forApproval: Boolean = false, followUp: Boolean = false) {
     if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
       showBanner("Allow microphone access to talk to Claude.")
       return
     }
     if (speechOut.speaking.value) speechOut.stop(notify = false)
     awaitingApproval = forApproval
+    followUpAfterSpeaking = false
+    inFollowUp = followUp
+    if (!followUp && !forApproval) followUpsInARow = 0
     val s = settings.current
     val wantsBluetooth = s.useBluetoothMic && (s.frameSource == FrameSourceKind.GLASSES || routing.bluetoothHeadsetConnected())
     _ui.update { it.copy(phase = Phase.LISTENING, partialSpeech = "", bluetoothMic = null) }
@@ -188,6 +198,10 @@ class SessionController(private val app: Application) {
       _ui.update { it.copy(bluetoothMic = btName) }
       if (btName != null) {
         routing.awaitBluetoothMic()
+        if (_ui.value.phase != Phase.LISTENING) return@launch
+      }
+      if (followUp) {
+        beep()
         if (_ui.value.phase != Phase.LISTENING) return@launch
       }
       speechIn.start(s.speechLanguage)
@@ -222,11 +236,21 @@ class SessionController(private val app: Application) {
               val bluetooth = headset != null
               if (bluetooth) routing.awaitBluetoothMic() else routing.reset()
               _ui.update { it.copy(waitingForWake = true, wakeMic = headset) }
+              if (routing.phoneCallActive()) throw PhoneCall()
               heard =
                   withTimeoutOrNull(60_000) {
-                    wake.awaitWakeWord(bluetooth, settings.current.wakeSensitivity.minConfidence)
-                    true
+                    coroutineScope {
+                      // Let go of the microphone as soon as a phone call comes in.
+                      val watch = launch {
+                        while (!routing.phoneCallActive()) delay(1000)
+                        throw PhoneCall()
+                      }
+                      wake.awaitWakeWord(bluetooth, settings.current.wakeSensitivity.minConfidence)
+                      watch.cancel()
+                      true
+                    }
                   } ?: false
+              wakeProblemShown = false
             }
             beep()
             delay(250)
@@ -234,9 +258,17 @@ class SessionController(private val app: Application) {
             heard = false
             throw e
           } catch (e: Throwable) {
-            Log.w(TAG, "wake word failed", e)
             heard = false
-            showBanner("\"Hey Claude\" is not working: ${e.message}. You can still tap the mic.")
+            if (e !is PhoneCall) {
+              Log.w(TAG, "wake word failed", e)
+              if (!wakeProblemShown) showBanner("\"Hey Claude\" stopped: ${e.message}. Trying again. You can still tap the mic.")
+              wakeProblemShown = true
+            }
+            // Keeps working all day: after a call, or if another app had the microphone, try again.
+            scope.launch {
+              delay(15_000)
+              armWake()
+            }
           } finally {
             _ui.update { it.copy(waitingForWake = false) }
             // After "Hey Claude", keep the glasses' microphone open for the question. Closing and
@@ -246,6 +278,8 @@ class SessionController(private val app: Application) {
           if (heard) if (canWaitForWake()) startListening() else routing.reset()
         }
   }
+
+  private class PhoneCall : Exception("a phone call is using the microphone")
 
   private fun disarmWake() {
     wakeJob?.cancel()
@@ -279,7 +313,7 @@ class SessionController(private val app: Application) {
         _ui.update { it.copy(partialSpeech = "") }
         when {
           awaitingApproval -> handleApprovalSpeech(event.text)
-          VoiceCommands.isStopListening(event.text) -> {
+          VoiceCommands.isStopListening(event.text) || (inFollowUp && VoiceCommands.isDone(event.text)) -> {
             setPhase(Phase.IDLE)
             addItem(ChatItem.System(key(), "Stopped listening."))
           }
@@ -294,8 +328,9 @@ class SessionController(private val app: Application) {
       is SpeechInput.Event.Failed -> {
         routing.reset()
         awaitingApproval = false
+        val quiet = inFollowUp
         setPhase(Phase.IDLE)
-        showBanner(event.message)
+        if (!quiet) showBanner(event.message)
       }
     }
   }
@@ -406,6 +441,7 @@ class SessionController(private val app: Application) {
       }
       is ServerEvent.Notice -> {
         addItem(ChatItem.Notice(key(), event.text))
+        followUpAfterSpeaking = false
         if (event.speak && settings.current.speakReplies && _ui.value.phase != Phase.LISTENING) speakThen(event.text, null)
       }
       is ServerEvent.PermissionRequest -> onPermissionRequest(event)
@@ -442,6 +478,7 @@ class SessionController(private val app: Application) {
     // Do not talk over the user while they are in the middle of saying something.
     if (_ui.value.phase == Phase.LISTENING && _ui.value.partialSpeech.isNotBlank()) return
     val s = settings.current
+    followUpAfterSpeaking = reply.speak
     when {
       !reply.speak || !s.speakReplies || reply.text.isBlank() -> afterSpeaking()
       reply.audioPending && s.useServerVoice -> {
@@ -535,6 +572,7 @@ class SessionController(private val app: Application) {
     scope.launch {
       disarmWake()
       wakeJob?.join()
+      followUpAfterSpeaking = false
       speakThen("Hello. If you can hear this, Claude's replies are working.", null)
     }
   }
@@ -563,6 +601,17 @@ class SessionController(private val app: Application) {
   }
 
   private fun afterSpeaking() {
+    val s = settings.current
+    // Capped, so a television in the background cannot keep a conversation going for ever.
+    val listenAgain =
+        followUpAfterSpeaking && s.speakReplies && s.followUp && s.handsFree && followUpsInARow < 6 &&
+            link.value == LinkState.CONNECTED && _ui.value.permission == null && !routing.phoneCallActive()
+    followUpAfterSpeaking = false
+    if (listenAgain && hasPermission(Manifest.permission.RECORD_AUDIO)) {
+      followUpsInARow++
+      startListening(followUp = true)
+      return
+    }
     setPhase(Phase.IDLE)
   }
 

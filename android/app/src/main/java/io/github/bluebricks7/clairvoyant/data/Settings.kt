@@ -26,6 +26,8 @@ data class AppSettings(
     val jpegQuality: Int = 80,
     val handsFree: Boolean = true,
     val wakeSensitivity: WakeSensitivity = WakeSensitivity.NORMAL,
+    /** After a spoken answer, listen once for a follow-up without "Hey Claude". */
+    val followUp: Boolean = true,
     val speakReplies: Boolean = true,
     val useServerVoice: Boolean = true,
     val speechLanguage: String = "",
@@ -87,6 +89,7 @@ class SettingsStore(context: Context) {
         jpegQuality = prefs.getInt("jpegQuality", d.jpegQuality),
         handsFree = prefs.getBoolean("handsFree", d.handsFree),
         wakeSensitivity = enumOf(prefs.getString("wakeSensitivity", null), d.wakeSensitivity),
+        followUp = prefs.getBoolean("followUp", d.followUp),
         speakReplies = prefs.getBoolean("speakReplies", d.speakReplies),
         useServerVoice = prefs.getBoolean("useServerVoice", d.useServerVoice),
         speechLanguage = prefs.getString("speechLanguage", d.speechLanguage) ?: d.speechLanguage,
@@ -116,6 +119,7 @@ class SettingsStore(context: Context) {
         .putInt("jpegQuality", s.jpegQuality)
         .putBoolean("handsFree", s.handsFree)
         .putString("wakeSensitivity", s.wakeSensitivity.name)
+        .putBoolean("followUp", s.followUp)
         .putBoolean("speakReplies", s.speakReplies)
         .putBoolean("useServerVoice", s.useServerVoice)
         .putString("speechLanguage", s.speechLanguage)

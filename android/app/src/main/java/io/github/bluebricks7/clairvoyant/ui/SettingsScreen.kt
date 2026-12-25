@@ -220,6 +220,11 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
         }
       }
       item {
+        Toggle("Follow-up questions", "After an answer, listens for a few seconds so you can reply without \"Hey Claude\". Say \"thanks\" to finish.", settings.followUp) { v ->
+          update { it.copy(followUp = v) }
+        }
+      }
+      item {
         ChoiceRow(
             "\"Hey Claude\" sensitivity",
             listOf(WakeSensitivity.LOW to "Low", WakeSensitivity.NORMAL to "Normal", WakeSensitivity.HIGH to "High"),

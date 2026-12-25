@@ -48,6 +48,9 @@ class AudioRouting(context: Context) {
     delay(300)
   }
 
+  /** A phone call is ringing or in progress, so the microphone and glasses belong to it. */
+  fun phoneCallActive(): Boolean = am?.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_RINGTONE }
+
   fun bluetoothHeadsetConnected(): Boolean {
     val manager = am ?: return false
     return manager.getDevices(AudioManager.GET_DEVICES_INPUTS).any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }

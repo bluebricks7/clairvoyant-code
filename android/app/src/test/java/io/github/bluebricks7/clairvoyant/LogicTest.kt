@@ -66,6 +66,12 @@ class LogicTest {
   }
 
   @Test
+  fun endsFollowUps() {
+    for (s in listOf("Thanks", "Thank you, Claude.", "No thanks", "no, that's it", "That's all")) assertTrue(s, VoiceCommands.isDone(s))
+    for (s in listOf("yes", "no, the other one", "thanks, and what about this one", "what is it")) assertFalse(s, VoiceCommands.isDone(s))
+  }
+
+  @Test
   fun wakesOnlyWhenCalled() {
     fun call(vararg words: Pair<String, Double>) = WakePhrase.isCall(words.toList(), 0.8)
     assertTrue(call("hey" to 0.95, "claude" to 0.9))

@@ -51,6 +51,13 @@ object VoiceCommands {
     return text in setOf("stop listening", "stop", "goodbye", "good bye", "bye", "that's all", "thats all", "pause listening")
   }
 
+  /** Ends a conversation during a follow-up: "thanks", "no that's it", "I'm done". */
+  fun isDone(spoken: String): Boolean {
+    val text = normalize(spoken).removeSuffix(" claude").removePrefix("no ").trim()
+    return isStopListening(text) ||
+        text in setOf("no", "nope", "thanks", "thank you", "ok thanks", "okay thanks", "ok thank you", "okay thank you", "great thanks", "that's it", "thats it", "i'm done", "im done", "never mind", "nevermind")
+  }
+
   fun normalize(spoken: String): String =
       spoken
           .lowercase()
