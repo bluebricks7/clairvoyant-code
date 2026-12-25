@@ -12,6 +12,9 @@ enum class AttachPolicy { ALWAYS, AUTO, NEVER }
 
 enum class GlassesQuality { LOW, MEDIUM, HIGH }
 
+/** How sure the phone must be that it heard "Hey Claude". */
+enum class WakeSensitivity(val minConfidence: Double) { LOW(0.92), NORMAL(0.80), HIGH(0.65) }
+
 data class AppSettings(
     val host: String = "",
     val port: Int = 18790,
@@ -22,6 +25,7 @@ data class AppSettings(
     val maxImageEdge: Int = 1280,
     val jpegQuality: Int = 80,
     val handsFree: Boolean = true,
+    val wakeSensitivity: WakeSensitivity = WakeSensitivity.NORMAL,
     val speakReplies: Boolean = true,
     val useServerVoice: Boolean = true,
     val speechLanguage: String = "",
@@ -76,6 +80,7 @@ class SettingsStore(context: Context) {
         maxImageEdge = prefs.getInt("maxImageEdge", d.maxImageEdge),
         jpegQuality = prefs.getInt("jpegQuality", d.jpegQuality),
         handsFree = prefs.getBoolean("handsFree", d.handsFree),
+        wakeSensitivity = enumOf(prefs.getString("wakeSensitivity", null), d.wakeSensitivity),
         speakReplies = prefs.getBoolean("speakReplies", d.speakReplies),
         useServerVoice = prefs.getBoolean("useServerVoice", d.useServerVoice),
         speechLanguage = prefs.getString("speechLanguage", d.speechLanguage) ?: d.speechLanguage,
@@ -102,6 +107,7 @@ class SettingsStore(context: Context) {
         .putInt("maxImageEdge", s.maxImageEdge)
         .putInt("jpegQuality", s.jpegQuality)
         .putBoolean("handsFree", s.handsFree)
+        .putString("wakeSensitivity", s.wakeSensitivity.name)
         .putBoolean("speakReplies", s.speakReplies)
         .putBoolean("useServerVoice", s.useServerVoice)
         .putString("speechLanguage", s.speechLanguage)

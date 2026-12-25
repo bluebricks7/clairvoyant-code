@@ -183,7 +183,7 @@ fun MainScreen(controller: SessionController, onOpenSettings: () -> Unit, onRequ
                   controller.settings.update { it.copy(handsFree = next) }
                   if (!next) controller.stopListening()
                 },
-                label = { Text("Hands-free") },
+                label = { Text("Hey Claude") },
                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF3A1F0E), selectedLabelColor = AccentSoft),
             )
             Spacer(Modifier.width(10.dp))
@@ -421,7 +421,7 @@ private fun MicButton(phase: Phase, level: Float, enabled: Boolean, onClick: () 
 
 private fun phaseLabel(ui: UiState): String =
     when (ui.phase) {
-      Phase.IDLE -> "Tap the mic and speak"
+      Phase.IDLE -> if (ui.waitingForWake) "Say \"Hey Claude\", or tap the mic" else "Tap the mic and speak"
       Phase.LISTENING -> "Listening… tap to finish"
       Phase.SENDING -> "Taking a photo…"
       Phase.THINKING -> "Waiting for Claude"

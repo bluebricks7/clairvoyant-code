@@ -48,4 +48,6 @@ data class UiState(
     val codeToast: io.github.bluebricks7.clairvoyant.camera.DetectedCode? = null,
     val flash: Long = 0,
     val bluetoothMic: String? = null,
+    /** Waiting for "Hey Claude" on the phone; nothing is sent to Claude. */
+    val waitingForWake: Boolean = false,
 )

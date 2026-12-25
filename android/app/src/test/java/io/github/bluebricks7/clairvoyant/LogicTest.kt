@@ -2,6 +2,7 @@ package io.github.bluebricks7.clairvoyant
 
 import io.github.bluebricks7.clairvoyant.data.PairingParser
 import io.github.bluebricks7.clairvoyant.session.VoiceCommands
+import io.github.bluebricks7.clairvoyant.speech.WakePhrase
 import io.github.bluebricks7.clairvoyant.session.VoiceCommands.Verdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,5 +63,17 @@ class LogicTest {
   fun detectsStopListening() {
     assertTrue(VoiceCommands.isStopListening("Stop listening."))
     assertFalse(VoiceCommands.isStopListening("stop the timer at five"))
+  }
+
+  @Test
+  fun wakesOnlyWhenCalled() {
+    fun call(vararg words: Pair<String, Double>) = WakePhrase.isCall(words.toList(), 0.8)
+    assertTrue(call("hey" to 0.95, "claude" to 0.9))
+    assertTrue(call("[unk]" to 1.0, "okay" to 0.9, "claude" to 0.9))
+    assertFalse(call("hey" to 0.95, "claude" to 0.5))
+    assertFalse(call("claude" to 1.0))
+    assertFalse(call("hey" to 1.0, "code" to 1.0))
+    assertFalse(call("[unk]" to 1.0, "hey" to 1.0, "claude" to 1.0, "[unk]" to 1.0))
+    assertFalse(call())
   }
 }

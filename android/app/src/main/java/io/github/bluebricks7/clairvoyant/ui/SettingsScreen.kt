@@ -64,6 +64,7 @@ import io.github.bluebricks7.clairvoyant.BuildConfig
 import io.github.bluebricks7.clairvoyant.data.AttachPolicy
 import io.github.bluebricks7.clairvoyant.data.FrameSourceKind
 import io.github.bluebricks7.clairvoyant.data.GlassesQuality
+import io.github.bluebricks7.clairvoyant.data.WakeSensitivity
 import io.github.bluebricks7.clairvoyant.data.Pairing
 import io.github.bluebricks7.clairvoyant.data.PairingParser
 import io.github.bluebricks7.clairvoyant.net.LinkState
@@ -213,7 +214,18 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
       }
 
       item { Section("Voice") }
-      item { Toggle("Hands-free conversation", "Listen again after every reply", settings.handsFree) { v -> update { it.copy(handsFree = v) } } }
+      item {
+        Toggle("Wake with \"Hey Claude\"", "The phone waits for the phrase by itself. Nothing is sent to Claude until it hears it.", settings.handsFree) { v ->
+          update { it.copy(handsFree = v) }
+        }
+      }
+      item {
+        ChoiceRow(
+            "\"Hey Claude\" sensitivity",
+            listOf(WakeSensitivity.LOW to "Low", WakeSensitivity.NORMAL to "Normal", WakeSensitivity.HIGH to "High"),
+            settings.wakeSensitivity,
+        ) { value -> update { it.copy(wakeSensitivity = value) } }
+      }
       item { Toggle("Speak replies", null, settings.speakReplies) { v -> update { it.copy(speakReplies = v) } } }
       item {
         Toggle("Use the computer's ElevenLabs voice", "Falls back to the phone voice when not set up on the dashboard", settings.useServerVoice) { v ->
