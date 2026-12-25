@@ -28,6 +28,7 @@ private object NoGlasses : GlassesSource {
       MutableStateFlow(GlassesState(message = "Glasses support is in the \"glasses\" build of the app."))
 
   override val isSupported = false
+  override var keepOn = false
   override val state: StateFlow<GlassesState> = _state.asStateFlow()
 
   override fun attach(activity: ComponentActivity) = Unit

@@ -90,6 +90,7 @@ class SessionController(private val app: Application) {
     scope.launch {
       settings.state.collect { s ->
         speechOut.configure(s.speechRate, s.speechLanguage)
+        glasses.keepOn = s.glassesLive
         phoneCamera.scanCodes = s.frameSource == FrameSourceKind.PHONE
         if (s.handsFree) armWake() else disarmWake()
       }

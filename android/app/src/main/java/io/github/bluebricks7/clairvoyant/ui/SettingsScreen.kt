@@ -302,6 +302,16 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
           }
         }
         item {
+          Toggle("Keep glasses camera on", "Live view all the time. Off: the camera comes on only when a photo is needed.", settings.glassesLive) { v ->
+            update { it.copy(glassesLive = v) }
+            controller.glasses.keepOn = v
+            if (settings.frameSource == FrameSourceKind.GLASSES) {
+              controller.glasses.stop()
+              controller.startGlasses()
+            }
+          }
+        }
+        item {
           Toggle("Take still photos", "Sharper pictures from the glasses, but a second or two slower", settings.glassesPhotos) { v ->
             update { it.copy(glassesPhotos = v) }
           }

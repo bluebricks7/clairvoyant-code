@@ -35,6 +35,8 @@ data class AppSettings(
     val useBluetoothMic: Boolean = true,
     val glassesQuality: GlassesQuality = GlassesQuality.HIGH,
     val glassesPhotos: Boolean = false,
+    /** Keep the glasses camera (and its light) on all the time, with a live view. */
+    val glassesLive: Boolean = false,
     val activeModeId: String = "general",
     val hiddenModeIds: Set<String> = emptySet(),
 ) {
@@ -76,7 +78,9 @@ class SettingsStore(context: Context) {
         token = prefs.getString("token", d.token) ?: d.token,
         serverName = prefs.getString("serverName", d.serverName) ?: d.serverName,
         frameSource = enumOf(prefs.getString("frameSource", null), d.frameSource),
-        attachPolicy = enumOf(prefs.getString("attachPolicy", null), d.attachPolicy),
+        // Older versions saved "always" by default. Move those to "when it sounds visual" once, so
+        // the camera does not come on for every question. It can be changed back in Settings.
+        attachPolicy = if (prefs.contains("glassesLive")) enumOf(prefs.getString("attachPolicy", null), d.attachPolicy) else AttachPolicy.AUTO,
         maxImageEdge = prefs.getInt("maxImageEdge", d.maxImageEdge),
         jpegQuality = prefs.getInt("jpegQuality", d.jpegQuality),
         handsFree = prefs.getBoolean("handsFree", d.handsFree),
@@ -90,6 +94,7 @@ class SettingsStore(context: Context) {
         useBluetoothMic = prefs.getBoolean("useBluetoothMic", d.useBluetoothMic),
         glassesQuality = enumOf(prefs.getString("glassesQuality", null), d.glassesQuality),
         glassesPhotos = prefs.getBoolean("glassesPhotos", d.glassesPhotos),
+        glassesLive = prefs.getBoolean("glassesLive", d.glassesLive),
         activeModeId = prefs.getString("activeModeId", d.activeModeId) ?: d.activeModeId,
         hiddenModeIds = prefs.getStringSet("hiddenModeIds", d.hiddenModeIds)?.toSet() ?: d.hiddenModeIds,
     )
@@ -117,6 +122,7 @@ class SettingsStore(context: Context) {
         .putBoolean("useBluetoothMic", s.useBluetoothMic)
         .putString("glassesQuality", s.glassesQuality.name)
         .putBoolean("glassesPhotos", s.glassesPhotos)
+        .putBoolean("glassesLive", s.glassesLive)
         .putString("activeModeId", s.activeModeId)
         .putStringSet("hiddenModeIds", s.hiddenModeIds)
         .apply()

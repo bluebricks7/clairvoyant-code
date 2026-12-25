@@ -32,6 +32,7 @@ object VoiceCommands {
           "identify", "describe", "show", "picture", "photo", "image", "camera", "color", "colour",
           "sign", "label", "screen", "say", "written", "front of", "holding", "wearing", "where", "which",
           "how many", "count", "scan", "check", "inspect", "fix", "broken", "part", "model",
+          "remember", "save", "spot", "mistake", "match", "stitch", "pattern", "menu",
       )
 
   /** For the "Auto" photo setting: does this request probably need the camera? */

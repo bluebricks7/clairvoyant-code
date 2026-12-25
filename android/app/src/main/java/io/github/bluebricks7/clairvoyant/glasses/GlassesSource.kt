@@ -39,7 +39,10 @@ interface GlassesSource {
 
   fun unregister(activity: Activity)
 
-  /** Starts streaming from the glasses camera. */
+  /** False (the default): the glasses camera, and its light, come on only while a photo is taken. */
+  var keepOn: Boolean
+
+  /** Gets the glasses ready, and starts live video if [keepOn] is set. */
   fun start(quality: GlassesQuality)
 
   fun stop()
