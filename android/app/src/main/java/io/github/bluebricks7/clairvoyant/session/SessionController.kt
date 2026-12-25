@@ -186,8 +186,7 @@ class SessionController(private val app: Application) {
       val btName = if (wantsBluetooth) routing.useBluetoothMic() else null
       _ui.update { it.copy(bluetoothMic = btName) }
       if (btName != null) {
-        // The Bluetooth audio link needs a moment before the mic carries sound.
-        delay(700)
+        routing.awaitBluetoothMic()
         if (_ui.value.phase != Phase.LISTENING) return@launch
       }
       speechIn.start(s.speechLanguage)
@@ -218,10 +217,10 @@ class SessionController(private val app: Application) {
             }
             while (!heard) {
               // Checked again every minute, in case the glasses were connected or put away.
-              val bluetooth = settings.current.useBluetoothMic && routing.useBluetoothMic() != null
-              if (!bluetooth) routing.reset()
-              _ui.update { it.copy(waitingForWake = true) }
-              if (bluetooth) delay(700)
+              val headset = if (settings.current.useBluetoothMic) routing.useBluetoothMic() else null
+              val bluetooth = headset != null
+              if (bluetooth) routing.awaitBluetoothMic() else routing.reset()
+              _ui.update { it.copy(waitingForWake = true, wakeMic = headset) }
               heard =
                   withTimeoutOrNull(60_000) {
                     wake.awaitWakeWord(bluetooth, settings.current.wakeSensitivity.minConfidence)
@@ -239,9 +238,11 @@ class SessionController(private val app: Application) {
             showBanner("\"Hey Claude\" is not working: ${e.message}. You can still tap the mic.")
           } finally {
             _ui.update { it.copy(waitingForWake = false) }
-            routing.reset()
+            // After "Hey Claude", keep the glasses' microphone open for the question. Closing and
+            // reopening it here made the phone's microphone take over.
+            if (!heard) routing.reset()
           }
-          if (heard && canWaitForWake()) startListening()
+          if (heard) if (canWaitForWake()) startListening() else routing.reset()
         }
   }
 

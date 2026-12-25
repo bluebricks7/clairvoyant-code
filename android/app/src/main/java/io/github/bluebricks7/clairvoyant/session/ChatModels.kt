@@ -50,4 +50,6 @@ data class UiState(
     val bluetoothMic: String? = null,
     /** Waiting for "Hey Claude" on the phone; nothing is sent to Claude. */
     val waitingForWake: Boolean = false,
+    /** The headset or glasses heard while waiting, or null for the phone's own microphone. */
+    val wakeMic: String? = null,
 )
