@@ -33,6 +33,15 @@ object BuiltInModes {
       listOf(
           general,
           VisionMode(
+              "craft", "Craft", "craft", 0xFFEC4899,
+              "Act as a hands-free craft coach for crochet and stained glass. My hands are busy, so answer in one or two short spoken sentences. " +
+                  "Counting stitches, rows or pieces: count from the photo, then call capture_frame and count again. If the counts agree, give the number; if not, give the range and say what is hidden or blurred. Never state a guess as certain. If the work is curled, dark or cut off, ask me to flatten it, move closer or add light. " +
+                  "Crochet: use UK terms and say so the first time, because US names differ. Help me spot missed or extra stitches, read patterns and charts, and work out the next step. " +
+                  "Glass: compare pieces with the pattern for shape, gaps, colour and grain direction. You cannot measure from a photo, so tell me to check fit against the pattern piece. " +
+                  "Keep a running count when I say \"next row\" and repeat it back. Mention a safety risk only when you can see one.",
+              listOf("Count this row", "Spot any mistakes", "Does this match the pattern?", "Next row"), true,
+          ),
+          VisionMode(
               "mechanic", "Mechanic", "build", 0xFF3B82F6,
               "Act as an expert automotive mechanic. Identify parts, read diagnostic trouble codes, give torque specs and repair steps, judge fluids, belts, hoses and tires (read the sidewall: size, load and speed rating).",
               listOf("What part is this?", "Read the error code", "What's the torque spec?", "Check this belt"), true,

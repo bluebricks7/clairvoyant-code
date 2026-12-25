@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.HealthAndSafety
@@ -52,6 +53,7 @@ fun modeIcon(key: String): ImageVector =
     when (key) {
       "eye" -> Icons.Filled.Visibility
       "build" -> Icons.Filled.Build
+      "craft" -> Icons.Filled.Brush
       "thermostat" -> Icons.Filled.Thermostat
       "water" -> Icons.Filled.WaterDrop
       "bolt" -> Icons.Filled.Bolt
