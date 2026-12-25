@@ -29,7 +29,12 @@ class AudioRouting(context: Context) {
             manager.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
                 ?: return null
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
-        if (!manager.setCommunicationDevice(device)) return null
+        if (!manager.setCommunicationDevice(device)) {
+          // Staying in call mode would send Claude's voice to the wrong place.
+          manager.mode = AudioManager.MODE_NORMAL
+          active = false
+          return null
+        }
         active = true
         device.productName?.toString()
       } else {

@@ -24,7 +24,8 @@ class SpeechOutput(private val context: Context) {
   private val audioManager = context.getSystemService(AudioManager::class.java)
   private val attributes =
       AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_ASSISTANT)
+          // Media, not Assistant: some phones give Assistant sound its own (often silent) volume.
+          .setUsage(AudioAttributes.USAGE_MEDIA)
           .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
           .build()
   private val focusRequest =
@@ -35,6 +36,9 @@ class SpeechOutput(private val context: Context) {
 
   private val _speaking = MutableStateFlow(false)
   val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
+
+  /** Called on the main thread when a reply could not be heard, with the reason. */
+  var onProblem: ((String) -> Unit)? = null
 
   private var tts: TextToSpeech? = null
   private var ttsReady = false
@@ -71,11 +75,14 @@ class SpeechOutput(private val context: Context) {
 
           @Deprecated("Deprecated in Java")
           override fun onError(utteranceId: String?) {
-            main.post { finish() }
+            onError(utteranceId, -1)
           }
 
           override fun onError(utteranceId: String?, errorCode: Int) {
-            main.post { finish() }
+            main.post {
+              onProblem?.invoke("The phone's voice failed (error $errorCode). Check Text-to-speech in your phone's settings.")
+              finish()
+            }
           }
         },
     )
@@ -105,16 +112,24 @@ class SpeechOutput(private val context: Context) {
     onDone = done
     _speaking.value = true
     requestFocus()
+    if (audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+      onProblem?.invoke("Media volume is at zero. Turn it up to hear Claude.")
+    }
     val run = {
       val engine = tts
       if (!ttsReady || engine == null) {
+        onProblem?.invoke("The phone has no working voice. Check Text-to-speech in your phone's settings.")
         finish()
       } else {
         val chunks = TextCleaner.chunks(clean, TextToSpeech.getMaxSpeechInputLength() - 50)
         val batch = ++utteranceSeq
         chunks.forEachIndexed { i, chunk ->
           val id = if (i == chunks.lastIndex) "u$batch:last" else "u$batch:$i"
-          engine.speak(chunk, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
+          val result = engine.speak(chunk, if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
+          if (result != TextToSpeech.SUCCESS && i == chunks.lastIndex) {
+            onProblem?.invoke("The phone's voice did not start. Check Text-to-speech in your phone's settings.")
+            finish()
+          }
         }
       }
     }

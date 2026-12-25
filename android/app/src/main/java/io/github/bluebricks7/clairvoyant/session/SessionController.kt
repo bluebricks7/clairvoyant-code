@@ -83,6 +83,7 @@ class SessionController(private val app: Application) {
 
   init {
     speechIn.onSpeech = ::onSpeech
+    speechOut.onProblem = ::showBanner
     scope.launch { channel.events.collect { onServerEvent(it) } }
     scope.launch { channel.state.collect { onLinkState(it) } }
     scope.launch { phoneCamera.codes.collect { onCode(it) } }
@@ -523,6 +524,16 @@ class SessionController(private val app: Application) {
           }
       channel.send(message)
       if (photo != null) addItem(ChatItem.User(key(), "(Claude took a look)", photo.second, "camera"))
+    }
+  }
+
+  /** Says a test sentence the same way replies are spoken. */
+  fun testVoice() {
+    stopListening()
+    scope.launch {
+      disarmWake()
+      wakeJob?.join()
+      speakThen("Hello. If you can hear this, Claude's replies are working.", null)
     }
   }
 

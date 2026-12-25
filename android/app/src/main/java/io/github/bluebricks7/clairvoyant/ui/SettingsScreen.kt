@@ -227,6 +227,7 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
         ) { value -> update { it.copy(wakeSensitivity = value) } }
       }
       item { Toggle("Speak replies", null, settings.speakReplies) { v -> update { it.copy(speakReplies = v) } } }
+      item { OutlinedButton(onClick = { controller.testVoice() }) { Text("Test voice") } }
       item {
         Toggle("Use the computer's ElevenLabs voice", "Falls back to the phone voice when not set up on the dashboard", settings.useServerVoice) { v ->
           update { it.copy(useServerVoice = v) }

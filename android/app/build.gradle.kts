@@ -21,8 +21,8 @@ android {
     applicationId = "io.github.bluebricks7.clairvoyant"
     minSdk = 26
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1.0-heyclaude"
+    versionCode = 3
+    versionName = "1.1.1-heyclaude"
     ndk { abiFilters += "arm64-v8a" }
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
