@@ -152,9 +152,14 @@ class SessionController(private val app: Application) {
         _ui.update { it.copy(banner = null) }
         armWake()
       }
-      LinkState.CONNECTING -> if (settings.current.isPaired) _ui.update { it.copy(banner = "Connecting to ${settings.current.host}…") }
+      LinkState.CONNECTING -> {
+        // The server sends open requests again on connecting, so an old one must not stay stuck.
+        _ui.update { it.copy(permission = null) }
+        if (settings.current.isPaired) _ui.update { it.copy(banner = "Connecting to ${settings.current.host}…") }
+      }
       LinkState.DISCONNECTED -> {
         disarmWake()
+        _ui.update { it.copy(permission = null) }
         if (_ui.value.phase == Phase.LISTENING) stopListening()
         if (_ui.value.phase == Phase.THINKING || _ui.value.phase == Phase.SENDING) setPhase(Phase.IDLE)
       }
@@ -214,7 +219,6 @@ class SessionController(private val app: Application) {
       settings.current.handsFree &&
           link.value == LinkState.CONNECTED &&
           _ui.value.phase == Phase.IDLE &&
-          _ui.value.permission == null &&
           hasPermission(Manifest.permission.RECORD_AUDIO)
 
   /** Starts waiting for "Hey Claude" when nothing else is going on. Safe to call at any time. */
@@ -275,7 +279,19 @@ class SessionController(private val app: Application) {
             // reopening it here made the phone's microphone take over.
             if (!heard) routing.reset()
           }
-          if (heard) if (canWaitForWake()) startListening() else routing.reset()
+          if (heard) {
+            val waiting = _ui.value.permission
+            when {
+              !canWaitForWake() -> routing.reset()
+              waiting != null -> {
+                // A request is still open, so "Hey Claude" brings it back instead of being ignored.
+                routing.reset()
+                approvalRetries = 0
+                speakThen("Claude is still waiting to ${friendlyTool(waiting.toolName)}. Say yes or no.") { startListening(forApproval = true) }
+              }
+              else -> startListening()
+            }
+          }
         }
   }
 
@@ -503,8 +519,9 @@ class SessionController(private val app: Application) {
     replyTimeout?.cancel()
     if (settings.current.voiceApprovals && hasPermission(Manifest.permission.RECORD_AUDIO)) {
       if (_ui.value.phase == Phase.LISTENING) stopListening()
-      val what = request.description.ifBlank { request.toolName }
-      speakThen("Claude wants to ${friendlyTool(request.toolName)}: $what. Say yes or no.") { startListening(forApproval = true) }
+      // The description of a connected app's tool is long and technical, so it is shown but not read out.
+      val what = if (request.toolName.startsWith("mcp__")) "" else ": " + request.description.ifBlank { request.toolName }
+      speakThen("Claude wants to ${friendlyTool(request.toolName)}$what. Say yes or no.") { startListening(forApproval = true) }
     } else {
       setPhase(Phase.IDLE)
     }
@@ -732,8 +749,7 @@ class SessionController(private val app: Application) {
         name == "Bash" || name == "PowerShell" -> "run a command"
         name == "Write" || name == "Edit" || name == "MultiEdit" -> "change a file"
         name == "WebFetch" || name == "WebSearch" -> "use the web"
-        name.startsWith("mcp__") -> "use ${name.removePrefix("mcp__").substringBefore("__")}"
-        else -> "use $name"
+        else -> "use " + VoiceCommands.toolLabel(name)
       }
 
   companion object {

@@ -58,6 +58,15 @@ object VoiceCommands {
         text in setOf("no", "nope", "thanks", "thank you", "ok thanks", "okay thanks", "ok thank you", "okay thank you", "great thanks", "that's it", "thats it", "i'm done", "im done", "never mind", "nevermind")
   }
 
+  /** "mcp__claude_ai_Google_Calendar__list_events" becomes "Google Calendar (list events)". */
+  fun toolLabel(name: String): String {
+    if (!name.startsWith("mcp__")) return name
+    val rest = name.removePrefix("mcp__")
+    val app = rest.substringBefore("__").removePrefix("claude_ai_").replace('_', ' ').trim()
+    val action = rest.substringAfter("__", "").replace('_', ' ').trim()
+    return if (action.isEmpty()) app else "$app ($action)"
+  }
+
   fun normalize(spoken: String): String =
       spoken
           .lowercase()

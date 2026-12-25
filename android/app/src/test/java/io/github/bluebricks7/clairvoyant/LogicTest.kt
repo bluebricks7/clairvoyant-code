@@ -66,6 +66,13 @@ class LogicTest {
   }
 
   @Test
+  fun namesToolsPlainly() {
+    assertEquals("Google Calendar (list events)", VoiceCommands.toolLabel("mcp__claude_ai_Google_Calendar__list_events"))
+    assertEquals("clairvoyant (reply)", VoiceCommands.toolLabel("mcp__clairvoyant__reply"))
+    assertEquals("WebFetch", VoiceCommands.toolLabel("WebFetch"))
+  }
+
+  @Test
   fun endsFollowUps() {
     for (s in listOf("Thanks", "Thank you, Claude.", "No thanks", "no, that's it", "That's all")) assertTrue(s, VoiceCommands.isDone(s))
     for (s in listOf("yes", "no, the other one", "thanks, and what about this one", "what is it")) assertFalse(s, VoiceCommands.isDone(s))

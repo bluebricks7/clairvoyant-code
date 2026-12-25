@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.bluebricks7.clairvoyant.session.ChatItem
 import io.github.bluebricks7.clairvoyant.session.PermissionPrompt
+import io.github.bluebricks7.clairvoyant.session.VoiceCommands
 
 fun modeIcon(key: String): ImageVector =
     when (key) {
@@ -145,8 +146,13 @@ fun PermissionCard(prompt: PermissionPrompt, onAnswer: (Boolean) -> Unit) {
           .border(1.dp, Accent, RoundedCornerShape(14.dp))
           .padding(12.dp),
   ) {
-    Text("Claude wants to use ${prompt.toolName}", color = AccentSoft, fontWeight = FontWeight.Bold)
-    if (prompt.description.isNotBlank()) Text(prompt.description, color = MaterialTheme.colorScheme.onSurface)
+    Text("Claude wants to use ${VoiceCommands.toolLabel(prompt.toolName)}", color = AccentSoft, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+      Button(onClick = { onAnswer(true) }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Approve") }
+      OutlinedButton(onClick = { onAnswer(false) }) { Text("Deny") }
+      Text("or say \"yes\" / \"no\"", modifier = Modifier.align(Alignment.CenterVertically), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (prompt.description.isNotBlank()) Text(prompt.description, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     if (prompt.inputPreview.isNotBlank()) {
       Text(
           prompt.inputPreview,
@@ -157,12 +163,6 @@ fun PermissionCard(prompt: PermissionPrompt, onAnswer: (Boolean) -> Unit) {
           maxLines = 8,
           overflow = TextOverflow.Ellipsis,
       )
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Button(onClick = { onAnswer(true) }, colors = ButtonDefaults.buttonColors(containerColor = Accent)) { Text("Approve") }
-      OutlinedButton(onClick = { onAnswer(false) }) { Text("Deny") }
-      Spacer(Modifier.width(4.dp))
-      Text("or say \"yes\" / \"no\"", modifier = Modifier.align(Alignment.CenterVertically), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
   }
 }
