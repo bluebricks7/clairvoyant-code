@@ -21,8 +21,9 @@ android {
     applicationId = "io.github.bluebricks7.clairvoyant"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = 9
+    versionName = "1.5.1-heyclaude"
+    ndk { abiFilters += "arm64-v8a" }
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
@@ -106,6 +107,7 @@ dependencies {
   implementation(libs.camerax.view)
   implementation(libs.okhttp)
   implementation(libs.mlkit.barcode)
+  implementation(libs.vosk.android) // offline "Hey Claude"
 
   "glassesImplementation"(libs.mwdat.core)
   "glassesImplementation"(libs.mwdat.camera)

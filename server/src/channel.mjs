@@ -11,6 +11,7 @@ import { PhoneHub } from './hub.mjs'
 import { log, preview } from './log.mjs'
 import { negotiateProtocolVersion, StdioRpcServer } from './lib/mcp-stdio.mjs'
 import { candidateAddresses, openBrowser } from './lib/net.mjs'
+import { remember, REMEMBER_INSTRUCTIONS, REMEMBER_TOOL } from './remember.mjs'
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
   process.stderr.write(
@@ -27,6 +28,7 @@ pruneOldFiles()
 
 const PORT = envInt('CLAIRVOYANT_PORT', 18790)
 const RELAY = envBool('CLAIRVOYANT_PERMISSION_RELAY', true)
+const REMEMBER_DIR = process.env.CLAIRVOYANT_REMEMBER_DIR || ''
 
 const INSTRUCTIONS = [
   "Clairvoyant connects the user's phone camera, microphone and speaker (or Meta Ray-Ban glasses) to this session.",
@@ -43,6 +45,7 @@ const INSTRUCTIONS = [
   '- Call capture_frame when you need a fresh look through their camera, for example to check progress or to answer "tell me when".',
   '- For vision, be specific: read visible text exactly, name brands and models, and describe positions ("left of the sink").',
   '- Long details the user should read rather than hear: send them with reply and speak=false.',
+  ...(REMEMBER_DIR ? [REMEMBER_INSTRUCTIONS] : []),
 ].join('\n')
 
 const TOOLS = [
@@ -89,6 +92,7 @@ const TOOLS = [
     },
     annotations: { title: 'Look through the camera', readOnlyHint: true, openWorldHint: false },
   },
+  ...(REMEMBER_DIR ? [REMEMBER_TOOL] : []),
 ]
 
 // ── MCP side ──────────────────────────────────────────────────────────────
@@ -228,6 +232,12 @@ rpc.onRequest('tools/call', async params => {
             { type: 'text', text: `Fresh frame from ${frame.device}, saved at ${frame.path}` },
           ],
         }
+      }
+      case 'remember': {
+        if (!REMEMBER_DIR) return textResult('remember is not set up on this server', true)
+        const saved = remember(REMEMBER_DIR, args)
+        log(`🗂  remembered ${saved.id}${saved.photo ? ' [+photo]' : ''}`)
+        return textResult(`Saved "${saved.title}"${saved.photo ? ' with the photo' : ' without a photo'}. It is queued and appears in Freya OS after the next sync.`)
       }
       default:
         return textResult(`unknown tool: ${name}`, true)

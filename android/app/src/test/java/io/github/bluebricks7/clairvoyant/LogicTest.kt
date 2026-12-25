@@ -2,6 +2,7 @@ package io.github.bluebricks7.clairvoyant
 
 import io.github.bluebricks7.clairvoyant.data.PairingParser
 import io.github.bluebricks7.clairvoyant.session.VoiceCommands
+import io.github.bluebricks7.clairvoyant.speech.WakePhrase
 import io.github.bluebricks7.clairvoyant.session.VoiceCommands.Verdict
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,5 +63,30 @@ class LogicTest {
   fun detectsStopListening() {
     assertTrue(VoiceCommands.isStopListening("Stop listening."))
     assertFalse(VoiceCommands.isStopListening("stop the timer at five"))
+  }
+
+  @Test
+  fun namesToolsPlainly() {
+    assertEquals("Google Calendar (list events)", VoiceCommands.toolLabel("mcp__claude_ai_Google_Calendar__list_events"))
+    assertEquals("clairvoyant (reply)", VoiceCommands.toolLabel("mcp__clairvoyant__reply"))
+    assertEquals("WebFetch", VoiceCommands.toolLabel("WebFetch"))
+  }
+
+  @Test
+  fun endsFollowUps() {
+    for (s in listOf("Thanks", "Thank you, Claude.", "No thanks", "no, that's it", "That's all")) assertTrue(s, VoiceCommands.isDone(s))
+    for (s in listOf("yes", "no, the other one", "thanks, and what about this one", "what is it")) assertFalse(s, VoiceCommands.isDone(s))
+  }
+
+  @Test
+  fun wakesOnlyWhenCalled() {
+    fun call(vararg words: Pair<String, Double>) = WakePhrase.isCall(words.toList(), 0.8)
+    assertTrue(call("hey" to 0.95, "claude" to 0.9))
+    assertTrue(call("[unk]" to 1.0, "okay" to 0.9, "claude" to 0.9))
+    assertFalse(call("hey" to 0.95, "claude" to 0.5))
+    assertFalse(call("claude" to 1.0))
+    assertFalse(call("hey" to 1.0, "code" to 1.0))
+    assertFalse(call("[unk]" to 1.0, "hey" to 1.0, "claude" to 1.0, "[unk]" to 1.0))
+    assertFalse(call())
   }
 }

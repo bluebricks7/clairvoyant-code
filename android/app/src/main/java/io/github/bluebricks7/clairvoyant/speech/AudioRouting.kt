@@ -1,10 +1,18 @@
 package io.github.bluebricks7.clairvoyant.speech
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Sends the microphone through a Bluetooth headset (such as Ray-Ban Meta glasses) while
@@ -14,6 +22,34 @@ import android.util.Log
 class AudioRouting(context: Context) {
   private val am = context.getSystemService(AudioManager::class.java)
   private var active = false
+
+  /** True while the glasses' (or headset's) microphone link is really open, not just requested. */
+  private val scoOpen = MutableStateFlow(false)
+
+  init {
+    val receiver =
+        object : BroadcastReceiver() {
+          override fun onReceive(context: Context?, intent: Intent?) {
+            val state = intent?.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, AudioManager.SCO_AUDIO_STATE_ERROR)
+            if (state == AudioManager.SCO_AUDIO_STATE_CONNECTED) scoOpen.value = true
+            if (state == AudioManager.SCO_AUDIO_STATE_DISCONNECTED) scoOpen.value = false
+          }
+        }
+    runCatching {
+      ContextCompat.registerReceiver(
+          context.applicationContext, receiver, IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED), ContextCompat.RECEIVER_EXPORTED)
+    }
+  }
+
+  /** Waits until the Bluetooth microphone carries sound. Phones take from half a second to a few seconds. */
+  suspend fun awaitBluetoothMic() {
+    if (scoOpen.value) return
+    withTimeoutOrNull(4000) { scoOpen.first { it } }
+    delay(300)
+  }
+
+  /** A phone call is ringing or in progress, so the microphone and glasses belong to it. */
+  fun phoneCallActive(): Boolean = am?.mode.let { it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_RINGTONE }
 
   fun bluetoothHeadsetConnected(): Boolean {
     val manager = am ?: return false
@@ -29,7 +65,12 @@ class AudioRouting(context: Context) {
             manager.availableCommunicationDevices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
                 ?: return null
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
-        if (!manager.setCommunicationDevice(device)) return null
+        if (!manager.setCommunicationDevice(device)) {
+          // Staying in call mode would send Claude's voice to the wrong place.
+          manager.mode = AudioManager.MODE_NORMAL
+          active = false
+          return null
+        }
         active = true
         device.productName?.toString()
       } else {

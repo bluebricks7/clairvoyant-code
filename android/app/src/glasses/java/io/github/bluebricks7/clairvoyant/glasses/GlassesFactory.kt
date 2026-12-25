@@ -27,6 +27,8 @@ object GlassesFactory {
   fun create(app: Application): GlassesSource = MetaGlassesSource(app)
 }
 
+private fun MetaGlassesSource?.keepOnOrFalse() = this?.keepOn ?: false
+
 /** Live view from the glasses, decoded from the HEVC stream onto a TextureView. */
 @Composable
 fun GlassesPreview(source: GlassesSource, modifier: Modifier = Modifier) {
@@ -78,6 +80,7 @@ fun GlassesPreview(source: GlassesSource, modifier: Modifier = Modifier) {
           when {
             state.registration != "registered" -> "Glasses not connected.\nSettings → Connect glasses via Meta AI."
             !state.deviceConnected -> "Looking for your glasses…\nPower them on and unfold them."
+            !meta.keepOnOrFalse() && state.stream == "idle" -> "Camera off. It comes on for a few seconds when Claude needs a photo."
             state.stream == "paused" -> "Glasses paused the video (tap or put them back on)."
             else -> "Starting the glasses camera…"
           }
