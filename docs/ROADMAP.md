@@ -25,5 +25,5 @@ Where Clairvoyant stands (December 2026): the server, both Android builds and re
 
 7. **Encrypted link on the LAN.** Today it is plain HTTP/WebSocket with a token. A self-signed certificate whose fingerprint travels in the pairing QR would encrypt it without a certificate authority.
 8. **Phone-only mode.** Call the Claude API straight from the phone, with no computer. Simpler for some people, but the phone then holds an API key and loses your computer's MCP tools and files. This changes the project's design.
-9. **Hands-free start from the glasses.** A wake word, or a tap on the glasses, to start listening. Depends on what Meta's toolkit exposes; check the toolkit's changelog first.
+9. **Hands-free start from the glasses.** Done with an offline "Hey Claude" wake phrase on the phone (Vosk). A tap on the glasses could still be added if Meta's toolkit exposes one.
 10. **Wider release.** Registering the app in Meta's Wearables Developer Center (app ID and client token in `local.properties`) lets glasses users install it without Developer Mode. A store listing would also need a privacy policy.

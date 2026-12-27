@@ -90,7 +90,7 @@ Both builds are signed with the shared debug key in `android/keystore/`, so newe
 
 ## Using it
 
-- **Talk:** tap the mic, speak, pause. With **Hands-free** on, it listens again after every reply. Tap the mic while Claude is talking to interrupt. Say "stop listening" to pause.
+- **Talk:** tap the mic, speak, pause. With **Hands-free** on, say **"Hey Claude"**, wait for the beep, then ask; after the answer you can ask one follow-up without the phrase, or say "thanks" to finish. The phrase is recognized on the phone, offline (it downloads a 40 MB speech model once). Prefer the older style? Settings → Voice → *Start talking with* → *Always listening*. Tap the mic while Claude is talking to interrupt.
 - **Photos:** by default every message carries a camera photo. In Settings you can switch to *When it sounds visual* or *Never*. The camera button sends just a photo.
 - **Modes:** the chips under the camera add expert instructions (Mechanic, HVAC, Plumber, Electrician, QR Scanner, Inventory, Safety, Documents) and their quick questions. You can add your own in Settings.
 - **Approvals:** when Claude Code needs permission, the app reads the request aloud and shows Approve/Deny. Say "yes" or "no", or tap. The dashboard can answer too.

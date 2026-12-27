@@ -31,7 +31,7 @@ Windows commands are shown; on Linux use the `.sh` scripts instead of `.cmd`.
 
 1. With `start.cmd` running, say **"What am I looking at?"**.
 2. Try one approval (in the default `ask` mode): say **"Create a file called hello.txt in this folder"**. The phone reads the request aloud; say "yes".
-3. Turn on **Hands-free**, lock the phone, and talk again. The "Clairvoyant is listening" notification must stay. If it stops after a minute or two, set the app's battery use to **Unrestricted**.
+3. Turn on **Hands-free**, lock the phone, and say **"Hey Claude"**. After the beep, ask your question. The "Clairvoyant is listening" notification must stay. If it stops after a minute or two, set the app's battery use to **Unrestricted**.
 
 ## 4. Glasses (glasses build, Android 12+)
 

@@ -12,6 +12,9 @@ enum class AttachPolicy { ALWAYS, AUTO, NEVER }
 
 enum class GlassesQuality { LOW, MEDIUM, HIGH }
 
+/** How sure the phone must be that it heard "Hey Claude". */
+enum class WakeSensitivity(val minConfidence: Double) { LOW(0.92), NORMAL(0.80), HIGH(0.65) }
+
 data class AppSettings(
     val host: String = "",
     val port: Int = 18790,
@@ -22,6 +25,14 @@ data class AppSettings(
     val maxImageEdge: Int = 1280,
     val jpegQuality: Int = 80,
     val handsFree: Boolean = true,
+    /**
+     * Hands-free starts with "Hey Claude", heard on the phone itself (true), or the mic reopens
+     * after every reply and through silence (false, the older "always listening" style).
+     */
+    val wakeWord: Boolean = true,
+    val wakeSensitivity: WakeSensitivity = WakeSensitivity.NORMAL,
+    /** With "Hey Claude": after a spoken answer, listen once for a follow-up without the phrase. */
+    val followUp: Boolean = true,
     /** Minutes of silence before hands-free pauses; 0 keeps listening until "stop listening". */
     val handsFreeIdleMinutes: Int = 5,
     /** Mute the recognizer's start beep whenever hands-free turns the mic on by itself. */
@@ -30,11 +41,15 @@ data class AppSettings(
     val useServerVoice: Boolean = true,
     val speechLanguage: String = "",
     val speechRate: Float = 1.0f,
+    /** A text-to-speech voice, or blank for the most natural one available. */
+    val voiceName: String = "",
     val voiceApprovals: Boolean = true,
     val keepScreenOn: Boolean = true,
     val useBluetoothMic: Boolean = true,
     val glassesQuality: GlassesQuality = GlassesQuality.HIGH,
     val glassesPhotos: Boolean = false,
+    /** Keep the glasses camera (and its light) on all the time, with a live view. */
+    val glassesLive: Boolean = false,
     val activeModeId: String = "general",
     val hiddenModeIds: Set<String> = emptySet(),
 ) {
@@ -44,6 +59,10 @@ data class AppSettings(
   val hostForUrl: String
     get() = if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
 }
+
+/** Moves the old "always" default to "auto" once. Any other choice was made by the user and stays. */
+fun migrateAttachPolicy(saved: AttachPolicy, alreadyMigrated: Boolean): AttachPolicy =
+    if (!alreadyMigrated && saved == AttachPolicy.ALWAYS) AttachPolicy.AUTO else saved
 
 /** Settings persisted in SharedPreferences and exposed as a StateFlow. */
 class SettingsStore(context: Context) {
@@ -76,21 +95,29 @@ class SettingsStore(context: Context) {
         token = prefs.getString("token", d.token) ?: d.token,
         serverName = prefs.getString("serverName", d.serverName) ?: d.serverName,
         frameSource = enumOf(prefs.getString("frameSource", null), d.frameSource),
-        attachPolicy = enumOf(prefs.getString("attachPolicy", null), d.attachPolicy),
+        // Older versions saved "always" by default. Move those to "when it sounds visual" once, so
+        // the glasses camera does not come on for every question. It can be changed back in Settings.
+        // A saved "never" is always kept.
+        attachPolicy = migrateAttachPolicy(enumOf(prefs.getString("attachPolicy", null), d.attachPolicy), alreadyMigrated = prefs.contains("glassesLive")),
         maxImageEdge = prefs.getInt("maxImageEdge", d.maxImageEdge),
         jpegQuality = prefs.getInt("jpegQuality", d.jpegQuality),
         handsFree = prefs.getBoolean("handsFree", d.handsFree),
+        wakeWord = prefs.getBoolean("wakeWord", d.wakeWord),
+        wakeSensitivity = enumOf(prefs.getString("wakeSensitivity", null), d.wakeSensitivity),
+        followUp = prefs.getBoolean("followUp", d.followUp),
         handsFreeIdleMinutes = prefs.getInt("handsFreeIdleMinutes", d.handsFreeIdleMinutes),
         quietRelisten = prefs.getBoolean("quietRelisten", d.quietRelisten),
         speakReplies = prefs.getBoolean("speakReplies", d.speakReplies),
         useServerVoice = prefs.getBoolean("useServerVoice", d.useServerVoice),
         speechLanguage = prefs.getString("speechLanguage", d.speechLanguage) ?: d.speechLanguage,
         speechRate = prefs.getFloat("speechRate", d.speechRate),
+        voiceName = prefs.getString("voiceName", d.voiceName) ?: d.voiceName,
         voiceApprovals = prefs.getBoolean("voiceApprovals", d.voiceApprovals),
         keepScreenOn = prefs.getBoolean("keepScreenOn", d.keepScreenOn),
         useBluetoothMic = prefs.getBoolean("useBluetoothMic", d.useBluetoothMic),
         glassesQuality = enumOf(prefs.getString("glassesQuality", null), d.glassesQuality),
         glassesPhotos = prefs.getBoolean("glassesPhotos", d.glassesPhotos),
+        glassesLive = prefs.getBoolean("glassesLive", d.glassesLive),
         activeModeId = prefs.getString("activeModeId", d.activeModeId) ?: d.activeModeId,
         hiddenModeIds = prefs.getStringSet("hiddenModeIds", d.hiddenModeIds)?.toSet() ?: d.hiddenModeIds,
     )
@@ -108,17 +135,22 @@ class SettingsStore(context: Context) {
         .putInt("maxImageEdge", s.maxImageEdge)
         .putInt("jpegQuality", s.jpegQuality)
         .putBoolean("handsFree", s.handsFree)
+        .putBoolean("wakeWord", s.wakeWord)
+        .putString("wakeSensitivity", s.wakeSensitivity.name)
+        .putBoolean("followUp", s.followUp)
         .putInt("handsFreeIdleMinutes", s.handsFreeIdleMinutes)
         .putBoolean("quietRelisten", s.quietRelisten)
         .putBoolean("speakReplies", s.speakReplies)
         .putBoolean("useServerVoice", s.useServerVoice)
         .putString("speechLanguage", s.speechLanguage)
         .putFloat("speechRate", s.speechRate)
+        .putString("voiceName", s.voiceName)
         .putBoolean("voiceApprovals", s.voiceApprovals)
         .putBoolean("keepScreenOn", s.keepScreenOn)
         .putBoolean("useBluetoothMic", s.useBluetoothMic)
         .putString("glassesQuality", s.glassesQuality.name)
         .putBoolean("glassesPhotos", s.glassesPhotos)
+        .putBoolean("glassesLive", s.glassesLive)
         .putString("activeModeId", s.activeModeId)
         .putStringSet("hiddenModeIds", s.hiddenModeIds)
         .apply()

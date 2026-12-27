@@ -64,6 +64,7 @@ import io.github.bluebricks7.clairvoyant.BuildConfig
 import io.github.bluebricks7.clairvoyant.data.AttachPolicy
 import io.github.bluebricks7.clairvoyant.data.FrameSourceKind
 import io.github.bluebricks7.clairvoyant.data.GlassesQuality
+import io.github.bluebricks7.clairvoyant.data.WakeSensitivity
 import io.github.bluebricks7.clairvoyant.data.Pairing
 import io.github.bluebricks7.clairvoyant.data.PairingParser
 import io.github.bluebricks7.clairvoyant.net.LinkState
@@ -214,20 +215,59 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
       }
 
       item { Section("Voice") }
-      item { Toggle("Hands-free conversation", "Listen again after every reply", settings.handsFree) { v -> update { it.copy(handsFree = v) } } }
-      item {
-        ChoiceRow(
-            "Keep listening through silence for",
-            HandsFreePolicy.IDLE_CHOICES.map { it to HandsFreePolicy.describe(it) },
-            settings.handsFreeIdleMinutes,
-        ) { value -> update { it.copy(handsFreeIdleMinutes = value) } }
-      }
-      item {
-        Toggle("Quiet re-listening", "No beep when hands-free turns the mic back on by itself", settings.quietRelisten) { v ->
-          update { it.copy(quietRelisten = v) }
+      item { Toggle("Hands-free conversation", "Talk without touching the phone", settings.handsFree) { v -> update { it.copy(handsFree = v) } } }
+      if (settings.handsFree) {
+        item {
+          ChoiceRow("Start talking with", listOf(true to "\"Hey Claude\"", false to "Always listening"), settings.wakeWord) { value ->
+            update { it.copy(wakeWord = value) }
+          }
+        }
+        if (settings.wakeWord) {
+          item {
+            Text(
+                "The phone waits for \"Hey Claude\" by itself, offline. Nothing is sent anywhere until it hears it. The first time, it downloads a 40 MB speech model.",
+                fontSize = 13.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          item {
+            Toggle("Follow-up questions", "After an answer, listens for a few seconds so you can reply without \"Hey Claude\". Say \"thanks\" to finish.", settings.followUp) { v ->
+              update { it.copy(followUp = v) }
+            }
+          }
+          item {
+            ChoiceRow(
+                "\"Hey Claude\" sensitivity",
+                listOf(WakeSensitivity.LOW to "Low", WakeSensitivity.NORMAL to "Normal", WakeSensitivity.HIGH to "High"),
+                settings.wakeSensitivity,
+            ) { value -> update { it.copy(wakeSensitivity = value) } }
+          }
+        } else {
+          item {
+            ChoiceRow(
+                "Keep listening through silence for",
+                HandsFreePolicy.IDLE_CHOICES.map { it to HandsFreePolicy.describe(it) },
+                settings.handsFreeIdleMinutes,
+            ) { value -> update { it.copy(handsFreeIdleMinutes = value) } }
+          }
+        }
+        item {
+          Toggle("Quiet re-listening", "No beep when hands-free turns the mic back on by itself", settings.quietRelisten) { v ->
+            update { it.copy(quietRelisten = v) }
+          }
         }
       }
       item { Toggle("Speak replies", null, settings.speakReplies) { v -> update { it.copy(speakReplies = v) } } }
+      item {
+        val voiceLabel by controller.speechOut.voiceLabel.collectAsStateWithLifecycle()
+        Column {
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { controller.testVoice() }) { Text("Test voice") }
+            OutlinedButton(onClick = { controller.tryNextVoice() }) { Text("Try another voice") }
+          }
+          if (voiceLabel.isNotBlank()) Text(voiceLabel, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      }
       item {
         Toggle("Use the computer's ElevenLabs voice", "Falls back to the phone voice when not set up on the dashboard", settings.useServerVoice) { v ->
           update { it.copy(useServerVoice = v) }
@@ -298,6 +338,16 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
             if (settings.frameSource == FrameSourceKind.GLASSES) {
               controller.glasses.stop()
               controller.glasses.start(q)
+            }
+          }
+        }
+        item {
+          Toggle("Keep glasses camera on", "Live view all the time. Off: the camera comes on only when a photo is needed, which saves the glasses' battery.", settings.glassesLive) { v ->
+            update { it.copy(glassesLive = v) }
+            controller.glasses.keepOn = v
+            if (settings.frameSource == FrameSourceKind.GLASSES) {
+              controller.glasses.stop()
+              controller.startGlasses()
             }
           }
         }
