@@ -6,6 +6,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -28,6 +29,7 @@ import com.meta.wearable.dat.core.types.PermissionStatus
 import com.meta.wearable.dat.core.types.RegistrationState
 import io.github.bluebricks7.clairvoyant.camera.ImageUtils
 import io.github.bluebricks7.clairvoyant.data.GlassesQuality
+import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -75,6 +77,7 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
   private var opening = false
 
   private val decoder = HevcSurfaceDecoder()
+  private val grabber = HevcFrameGrabber()
   @Volatile private var previewSurface: Surface? = null
   @Volatile private var lastFrameAt = 0L
 
@@ -246,6 +249,7 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
     if (frame.width > 0 && frame.height > 0 && _videoSize.value != (frame.width to frame.height)) {
       _videoSize.value = frame.width to frame.height
     }
+    grabber.offer(bytes, frame.presentationTimeUs, frame.width, frame.height)
     decoder.feed(bytes, frame.presentationTimeUs, frame.width, frame.height, previewSurface)
   }
 
@@ -254,10 +258,20 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
     if (surface == null) decoder.release()
   }
 
+  /**
+   * A picture for Claude. Prefers the live video (instant, silent, works with the phone locked);
+   * a still photo from the glasses is sharper but slow and plays the glasses' shutter sound, so
+   * it is used only when asked for ([preferStill]) or when there is no usable video.
+   */
   override suspend fun captureJpeg(maxEdge: Int, quality: Int, preferStill: Boolean): Pair<ByteArray, Bitmap>? {
     if (!preferStill && SystemClock.elapsedRealtime() - lastFrameAt < 3000) {
+      // Decoded from the stream itself, so it does not depend on the preview being on screen.
+      val decoded = withContext(Dispatchers.Default) { grabber.grab()?.takeUnless { ImageUtils.isBlank(it) } }
+      if (decoded != null) return withContext(Dispatchers.Default) { encode(decoded, maxEdge, quality) }
+      // The preview is black when the screen is off or it has not drawn yet; never send that.
       val onScreen = withContext(Dispatchers.Main) { runCatching { snapshot?.invoke() }.getOrNull() }
-      if (onScreen != null) return withContext(Dispatchers.Default) { encode(onScreen, maxEdge, quality) }
+      if (onScreen != null && !ImageUtils.isBlank(onScreen)) return withContext(Dispatchers.Default) { encode(onScreen, maxEdge, quality) }
+      Log.w(TAG, "No usable video frame; falling back to a still photo")
     }
     val stream = camera?.stream ?: return null
     val photo =
@@ -281,12 +295,36 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
               buffer.rewind()
               val bytes = ByteArray(buffer.remaining())
               buffer.get(bytes)
-              BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+              decodeUpright(bytes)
             }
             else -> null
           }
-      bitmap?.let { encode(it, maxEdge, quality) }
+      bitmap?.let { encode(portrait(it), maxEdge, quality) }
     }
+  }
+
+  /**
+   * HEIC from the glasses carries its rotation in EXIF, which BitmapFactory ignores (photos came
+   * out sideways). ImageDecoder applies it.
+   */
+  private fun decodeUpright(bytes: ByteArray): Bitmap? =
+      runCatching {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, _, _ ->
+              decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+          }
+          .onFailure { Log.w(TAG, "ImageDecoder failed; decoding without rotation", it) }
+          .getOrNull() ?: BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+
+  /**
+   * The glasses are worn upright and their video is portrait, but stills can arrive in the
+   * sensor's landscape orientation with nothing saying so. Turn those a quarter clockwise,
+   * which is how they came out in field tests.
+   */
+  private fun portrait(bitmap: Bitmap): Bitmap {
+    val video = _videoSize.value
+    val videoPortrait = video == null || video.second >= video.first
+    return if (videoPortrait && bitmap.width > bitmap.height) ImageUtils.uprightScaled(bitmap, 90, 0) else bitmap
   }
 
   private fun encode(bitmap: Bitmap, maxEdge: Int, quality: Int): Pair<ByteArray, Bitmap> {
@@ -302,6 +340,8 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
     runCatching { session?.stop() }
     session = null
     decoder.release()
+    grabber.clear()
+    lastFrameAt = 0L
     _state.update { it.copy(stream = "idle") }
   }
 

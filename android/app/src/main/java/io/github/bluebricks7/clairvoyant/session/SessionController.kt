@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
@@ -66,7 +67,16 @@ class SessionController(private val app: Application) {
 
   private var awaitingApproval = false
   private var approvalRetries = 0
-  private var silenceStreak = 0
+  /** When the current stretch of hands-free silence began (elapsedRealtime), or 0. */
+  private var quietSince = 0L
+  /** Recognizer errors in a row; hands-free retries transient ones with back-off. */
+  private var errorRetries = 0
+  private var retryJob: Job? = null
+  /** What you said so far, held briefly in case you carry on after a pause. */
+  private var pendingUtterance = ""
+  /** True while the mic is open only to catch the rest of [pendingUtterance]. */
+  private var continuing = false
+  private var continueJob: Job? = null
   private var replyTimeout: Job? = null
   private var bannerJob: Job? = null
   private var toastJob: Job? = null
@@ -130,7 +140,7 @@ class SessionController(private val app: Application) {
     when (state) {
       LinkState.CONNECTED -> {
         _ui.update { it.copy(banner = null) }
-        if (settings.current.handsFree && _ui.value.phase == Phase.IDLE) startListening()
+        if (settings.current.handsFree && _ui.value.phase == Phase.IDLE) startListening(quiet = true)
       }
       LinkState.CONNECTING -> if (settings.current.isPaired) _ui.update { it.copy(banner = "Connecting to ${settings.current.host}…") }
       LinkState.DISCONNECTED -> {
@@ -146,40 +156,60 @@ class SessionController(private val app: Application) {
 
   /** The big microphone button. */
   fun micPressed() {
-    silenceStreak = 0
+    quietSince = 0L
+    errorRetries = 0
+    retryJob?.cancel()
     when (_ui.value.phase) {
       Phase.SPEAKING -> {
         speechOut.stop(notify = false)
         startListening()
       }
-      Phase.LISTENING -> speechIn.stop()
+      // A tap while hands-free waits for the rest of a sentence sends it now.
+      Phase.LISTENING -> if (continuing) flushPending() else speechIn.stop()
       else -> startListening()
     }
   }
 
-  fun startListening(forApproval: Boolean = false) {
+  private val handsFreeActive: Boolean
+    get() = settings.current.handsFree && link.value == LinkState.CONNECTED
+
+  /** [quiet] starts without the recognizer's start beep (if enabled): hands-free listening on its own. */
+  fun startListening(forApproval: Boolean = false, quiet: Boolean = false) {
     if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
       showBanner("Allow microphone access to talk to Claude.")
       return
     }
+    retryJob?.cancel()
     if (speechOut.speaking.value) speechOut.stop(notify = false)
     awaitingApproval = forApproval
     val s = settings.current
+    val muteBeep = quiet && s.quietRelisten
     val wantsBluetooth = s.useBluetoothMic && (s.frameSource == FrameSourceKind.GLASSES || routing.bluetoothHeadsetConnected())
-    val btName = if (wantsBluetooth) routing.useBluetoothMic() else null
+    // Keep an existing Bluetooth route between back-to-back listens: switching it every few
+    // seconds clicks in the headset, costs 0.7 s each time and upsets some recognizers.
+    val alreadyRouted = routing.isActive
+    val btName =
+        if (wantsBluetooth) {
+          routing.useBluetoothMic()
+        } else {
+          routing.reset()
+          null
+        }
     _ui.update { it.copy(phase = Phase.LISTENING, partialSpeech = "", bluetoothMic = btName) }
-    if (btName != null) {
+    if (btName != null && !alreadyRouted) {
       // The Bluetooth audio link needs a moment before the mic carries sound.
       scope.launch {
         delay(700)
-        if (_ui.value.phase == Phase.LISTENING) speechIn.start(s.speechLanguage)
+        if (_ui.value.phase == Phase.LISTENING) speechIn.start(s.speechLanguage, muteStartSound = muteBeep)
       }
     } else {
-      speechIn.start(s.speechLanguage)
+      speechIn.start(s.speechLanguage, muteStartSound = muteBeep)
     }
   }
 
   fun stopListening() {
+    retryJob?.cancel()
+    clearPending()
     speechIn.cancel()
     routing.reset()
     awaitingApproval = false
@@ -189,43 +219,162 @@ class SessionController(private val app: Application) {
 
   private fun onSpeech(event: SpeechInput.Event) {
     when (event) {
-      is SpeechInput.Event.Ready -> Unit
-      is SpeechInput.Event.Partial -> _ui.update { it.copy(partialSpeech = event.text) }
-      is SpeechInput.Event.Final -> {
-        routing.reset()
-        silenceStreak = 0
-        _ui.update { it.copy(partialSpeech = "") }
-        when {
-          awaitingApproval -> handleApprovalSpeech(event.text)
-          VoiceCommands.isStopListening(event.text) -> {
-            setPhase(Phase.IDLE)
-            addItem(ChatItem.System(key(), "Hands-free paused. Tap the mic to talk."))
-          }
-          else -> sendMessage(event.text)
-        }
+      is SpeechInput.Event.Ready -> if (continuing) startContinueTimer()
+      // You carried on talking: keep listening until the recognizer ends this piece.
+      is SpeechInput.Event.Started -> continueJob?.cancel()
+      is SpeechInput.Event.Partial -> {
+        continueJob?.cancel()
+        _ui.update { it.copy(partialSpeech = HandsFreePolicy.join(pendingUtterance, event.text)) }
       }
+      is SpeechInput.Event.Final -> onFinalSpeech(event.text)
       is SpeechInput.Event.Silence -> {
-        routing.reset()
+        if (continuing) {
+          flushPending()
+          return
+        }
         _ui.update { it.copy(partialSpeech = "") }
-        val handsFree = settings.current.handsFree && link.value == LinkState.CONNECTED
+        val s = settings.current
+        val handsFree = handsFreeActive
+        val now = SystemClock.elapsedRealtime()
+        if (quietSince == 0L) quietSince = now
+        errorRetries = 0
+        val keepGoing = HandsFreePolicy.keepListening(quietSince, now, s.handsFreeIdleMinutes)
         if (awaitingApproval) {
+          routing.reset()
           handleApprovalSpeech("")
-        } else if (handsFree && _ui.value.phase == Phase.LISTENING && ++silenceStreak < 6) {
+        } else if (handsFree && _ui.value.phase == Phase.LISTENING && keepGoing) {
+          // The Bluetooth route stays up for the next attempt.
           scope.launch {
             delay(250)
-            if (_ui.value.phase == Phase.LISTENING) startListening()
+            if (_ui.value.phase == Phase.LISTENING) startListening(quiet = true)
           }
         } else {
+          routing.reset()
           setPhase(Phase.IDLE)
-          if (silenceStreak >= 6) showBanner("Hands-free paused after a quiet minute. Tap the mic to talk.")
+          if (handsFree && !keepGoing) {
+            announcePaused(
+                "Hands-free paused after ${HandsFreePolicy.describe(s.handsFreeIdleMinutes)} of quiet. Tap the mic to talk.",
+                spoken = "Hands-free paused.",
+            )
+          }
+          quietSince = 0L
         }
       }
-      is SpeechInput.Event.Failed -> {
+      is SpeechInput.Event.Failed -> onSpeechFailed(event)
+    }
+  }
+
+  private fun onFinalSpeech(text: String) {
+    continueJob?.cancel()
+    quietSince = 0L
+    errorRetries = 0
+    if (awaitingApproval) {
+      routing.reset()
+      _ui.update { it.copy(partialSpeech = "") }
+      handleApprovalSpeech(text)
+      return
+    }
+    val combined = HandsFreePolicy.join(pendingUtterance, text)
+    when {
+      VoiceCommands.isStopListening(text) || VoiceCommands.isStopListening(combined) -> {
+        clearPending()
         routing.reset()
-        awaitingApproval = false
+        _ui.update { it.copy(partialSpeech = "") }
         setPhase(Phase.IDLE)
-        showBanner(event.message)
+        announcePaused("Hands-free paused. Tap the mic to talk.", spoken = "Okay, I've stopped listening.")
       }
+      combined.isBlank() -> flushPending()
+      handsFreeActive -> {
+        // Hold it for a moment: if you were only pausing, the rest joins this message.
+        pendingUtterance = combined
+        continuing = true
+        startListening(quiet = true)
+        // startListening can fail on the spot (and may already have sent it via onSpeechFailed).
+        if (_ui.value.phase == Phase.LISTENING) {
+          _ui.update { it.copy(partialSpeech = combined) }
+          // Safety net in case the recognizer never reports ready; Ready restarts the short window.
+          startContinueTimer(HandsFreePolicy.CONTINUE_WINDOW_MS + 2_500L)
+        } else if (continuing) {
+          flushPending()
+        }
+      }
+      else -> {
+        clearPending()
+        routing.reset()
+        _ui.update { it.copy(partialSpeech = "") }
+        sendMessage(combined)
+      }
+    }
+  }
+
+  private fun onSpeechFailed(event: SpeechInput.Event.Failed) {
+    if (continuing) {
+      // Do not lose what was already said because the follow-up listen failed.
+      flushPending()
+      return
+    }
+    routing.reset()
+    if (awaitingApproval) {
+      awaitingApproval = false
+      setPhase(Phase.IDLE)
+      showBanner(event.message)
+      return
+    }
+    setPhase(Phase.IDLE)
+    if (handsFreeActive && HandsFreePolicy.isRetryableError(event.code) && errorRetries < HandsFreePolicy.MAX_ERROR_RETRIES) {
+      // Usually a busy or interrupted recognizer: try again instead of silently going deaf.
+      val wait = HandsFreePolicy.retryDelayMs(errorRetries++)
+      Log.i(TAG, "Recognizer error ${event.code} (${event.message}); retry $errorRetries in ${wait}ms")
+      retryJob?.cancel()
+      retryJob =
+          scope.launch {
+            delay(wait)
+            if (_ui.value.phase == Phase.IDLE && handsFreeActive && _ui.value.permission == null) startListening(quiet = true)
+          }
+      return
+    }
+    errorRetries = 0
+    if (handsFreeActive) {
+      announcePaused("${event.message}. Hands-free paused; tap the mic to talk.", spoken = "Hands-free stopped: ${event.message}.")
+    } else {
+      showBanner(event.message)
+    }
+  }
+
+  private fun startContinueTimer(ms: Long = HandsFreePolicy.CONTINUE_WINDOW_MS) {
+    continueJob?.cancel()
+    continueJob =
+        scope.launch {
+          delay(ms)
+          if (continuing) flushPending()
+        }
+  }
+
+  /** Sends what was held while waiting for you to carry on. */
+  private fun flushPending() {
+    val text = pendingUtterance
+    clearPending()
+    speechIn.cancel()
+    routing.reset()
+    _ui.update { it.copy(partialSpeech = "") }
+    if (text.isBlank()) setPhase(Phase.IDLE) else sendMessage(text)
+  }
+
+  private fun clearPending() {
+    continueJob?.cancel()
+    continuing = false
+    pendingUtterance = ""
+  }
+
+  /**
+   * Hands-free stopped listening. Say so out loud as well as on screen, because with the
+   * phone in a pocket (glasses) nobody sees the banner.
+   */
+  private fun announcePaused(banner: String, spoken: String) {
+    showBanner(banner)
+    if (settings.current.speakReplies && _ui.value.phase == Phase.IDLE) {
+      setPhase(Phase.SPEAKING)
+      speechOut.speak(spoken) { if (_ui.value.phase == Phase.SPEAKING) setPhase(Phase.IDLE) }
     }
   }
 
@@ -416,7 +565,7 @@ class SessionController(private val app: Application) {
     addItem(ChatItem.System(key(), if (allow) "Approved: ${prompt.toolName}" else "Denied: ${prompt.toolName}"))
     if (_ui.value.phase == Phase.LISTENING) stopListening()
     setPhase(if (allow) Phase.THINKING else Phase.IDLE)
-    if (!allow && settings.current.handsFree) startListening()
+    if (!allow && settings.current.handsFree) startListening(quiet = true)
   }
 
   private fun handleApprovalSpeech(text: String) {
@@ -473,7 +622,7 @@ class SessionController(private val app: Application) {
   private fun afterSpeaking() {
     setPhase(Phase.IDLE)
     val s = settings.current
-    if (s.handsFree && link.value == LinkState.CONNECTED && _ui.value.permission == null) startListening()
+    if (s.handsFree && link.value == LinkState.CONNECTED && _ui.value.permission == null) startListening(quiet = true)
   }
 
   fun stopSpeaking() {
