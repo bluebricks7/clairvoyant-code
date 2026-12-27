@@ -220,9 +220,10 @@ class SpeechInput(private val context: Context) {
      * Recognizers play their start sound on one of these, depending on phone and app version.
      * With a Bluetooth mic (glasses) the phone is in call mode, so the beep goes out on the call
      * stream; phones that refuse to mute it are skipped (see muteStartSound).
+     * The notification and system streams are left alone on purpose: on phones they follow the
+     * ringer, so muting them can switch the phone to vibrate and make it miss a ring.
      */
-    private val BEEP_STREAMS =
-        listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_VOICE_CALL)
+    private val BEEP_STREAMS = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_VOICE_CALL)
     private const val UNMUTE_AFTER_READY_MS = 400L
     private const val UNMUTE_FAILSAFE_MS = 2_500L
   }

@@ -129,7 +129,7 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
   override fun register(activity: Activity) {
     initialize()
     if (!initialized) return
-    _state.update { it.copy(message = "Approve Clairvoyant in the Meta AI app, then come back.") }
+    _state.update { it.copy(message = "Approve Clairvoyant in the Meta AI app, then come back. If Meta AI shows nothing, check that Developer Mode is on there.") }
     Wearables.startRegistration(activity)
   }
 
@@ -285,7 +285,7 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
         }
         val began = SystemClock.elapsedRealtime()
         openSession()
-        val ready = withTimeoutOrNull(8_000) { while (lastFrameAt < began) delay(100); true }
+        val ready = withTimeoutOrNull(7_000) { while (lastFrameAt < began) delay(100); true }
         if (ready == null) {
           teardown()
           return null
@@ -293,7 +293,8 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
         // Exposure settles over the first moment of video; a picture taken at once is often dark.
         if (!preferStill) delay(SETTLE_MS)
       }
-      return captureNow(maxEdge, quality, preferStill, timeoutMs = 6_000)
+      // The computer gives up after 15 s, so every step together has to stay under that.
+      return captureNow(maxEdge, quality, preferStill, timeoutMs = if (preferStill) 6_000 else 4_500)
     } finally {
       // A short wait, so a second look straight after does not have to start again.
       closeJob =

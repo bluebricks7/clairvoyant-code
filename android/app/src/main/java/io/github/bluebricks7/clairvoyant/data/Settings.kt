@@ -60,6 +60,10 @@ data class AppSettings(
     get() = if (host.contains(':') && !host.startsWith("[")) "[$host]" else host
 }
 
+/** Moves the old "always" default to "auto" once. Any other choice was made by the user and stays. */
+fun migrateAttachPolicy(saved: AttachPolicy, alreadyMigrated: Boolean): AttachPolicy =
+    if (!alreadyMigrated && saved == AttachPolicy.ALWAYS) AttachPolicy.AUTO else saved
+
 /** Settings persisted in SharedPreferences and exposed as a StateFlow. */
 class SettingsStore(context: Context) {
   private val prefs = context.getSharedPreferences("clairvoyant_settings", Context.MODE_PRIVATE)
@@ -93,7 +97,8 @@ class SettingsStore(context: Context) {
         frameSource = enumOf(prefs.getString("frameSource", null), d.frameSource),
         // Older versions saved "always" by default. Move those to "when it sounds visual" once, so
         // the glasses camera does not come on for every question. It can be changed back in Settings.
-        attachPolicy = if (prefs.contains("glassesLive")) enumOf(prefs.getString("attachPolicy", null), d.attachPolicy) else AttachPolicy.AUTO,
+        // A saved "never" is always kept.
+        attachPolicy = migrateAttachPolicy(enumOf(prefs.getString("attachPolicy", null), d.attachPolicy), alreadyMigrated = prefs.contains("glassesLive")),
         maxImageEdge = prefs.getInt("maxImageEdge", d.maxImageEdge),
         jpegQuality = prefs.getInt("jpegQuality", d.jpegQuality),
         handsFree = prefs.getBoolean("handsFree", d.handsFree),

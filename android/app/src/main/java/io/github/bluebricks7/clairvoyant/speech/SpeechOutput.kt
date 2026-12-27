@@ -117,7 +117,10 @@ class SpeechOutput(private val context: Context) {
 
   private fun locale(): Locale = if (languageTag.isBlank()) Locale.getDefault() else Locale.forLanguageTag(languageTag)
 
-  /** Installed voices for the language, most natural first. */
+  /**
+   * Voices for the language. Ones that work on the phone come first, so replies are not sent to an
+   * online speech service unless the user picks such a voice; then the most natural.
+   */
   private fun voices(): List<Voice> {
     val want = locale()
     val all =
@@ -125,7 +128,7 @@ class SpeechOutput(private val context: Context) {
           it.locale.language == want.language && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
         }
     val sameCountry = all.filter { want.country.isBlank() || it.locale.country == want.country }
-    return sameCountry.ifEmpty { all }.sortedWith(compareByDescending<Voice> { it.quality }.thenByDescending { it.isNetworkConnectionRequired }.thenBy { it.name })
+    return sameCountry.ifEmpty { all }.sortedWith(compareBy<Voice> { it.isNetworkConnectionRequired }.thenByDescending { it.quality }.thenBy { it.name })
   }
 
   /** The voice after the current one, to try them in turn. Null when there is no choice. */

@@ -274,7 +274,8 @@ class SessionController(private val app: Application) {
           try {
             delay(900) // let the end of a reply finish in full quality
             if (!wake.isModelReady) {
-              showBanner("Getting \"Hey Claude\" ready. This downloads about 40 MB, once.")
+              // Retried every 15 s without internet, so say it only the first time.
+              if (!wakeProblemShown) showBanner("Getting \"Hey Claude\" ready. This downloads about 40 MB, once.")
               wake.ensureModel()
               showBanner("Ready. Say \"Hey Claude\", wait for the beep, then ask.")
             }
@@ -346,9 +347,13 @@ class SessionController(private val app: Application) {
     wakeJob?.cancel()
   }
 
-  /** Short beep on the call channel, so it plays in the glasses. */
+  /**
+   * Short beep: on the call channel while the glasses' mic is open, so it plays in the glasses,
+   * otherwise on media (the call channel would play it faintly in the phone's earpiece).
+   */
   private suspend fun beep() {
-    val tone = runCatching { ToneGenerator(AudioManager.STREAM_VOICE_CALL, 80) }.getOrNull() ?: return
+    val stream = if (routing.isActive) AudioManager.STREAM_VOICE_CALL else AudioManager.STREAM_MUSIC
+    val tone = runCatching { ToneGenerator(stream, 80) }.getOrNull() ?: return
     try {
       tone.startTone(ToneGenerator.TONE_PROP_BEEP, 150)
       delay(200)
@@ -431,7 +436,7 @@ class SessionController(private val app: Application) {
     }
     val combined = HandsFreePolicy.join(pendingUtterance, text)
     when {
-      wakeMode && (VoiceCommands.isStopListening(combined) || (inFollowUp && VoiceCommands.isDone(combined))) -> {
+      wakeMode && (VoiceCommands.isStopListening(text) || VoiceCommands.isStopListening(combined) || (inFollowUp && VoiceCommands.isDone(combined))) -> {
         // "Hey Claude" stays on; this only ends the conversation.
         clearPending()
         routing.reset()

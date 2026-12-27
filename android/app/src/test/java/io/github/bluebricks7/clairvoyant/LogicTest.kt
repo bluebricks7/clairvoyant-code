@@ -1,7 +1,9 @@
 package io.github.bluebricks7.clairvoyant
 
 import io.github.bluebricks7.clairvoyant.camera.ImageUtils
+import io.github.bluebricks7.clairvoyant.data.AttachPolicy
 import io.github.bluebricks7.clairvoyant.data.PairingParser
+import io.github.bluebricks7.clairvoyant.data.migrateAttachPolicy
 import io.github.bluebricks7.clairvoyant.session.HandsFreePolicy
 import io.github.bluebricks7.clairvoyant.session.VoiceCommands
 import io.github.bluebricks7.clairvoyant.speech.WakePhrase
@@ -105,6 +107,13 @@ class LogicTest {
     assertEquals("we need to make sure it is fast", HandsFreePolicy.join("we need to make sure ", " it is fast"))
     assertEquals("hello", HandsFreePolicy.join("", "hello"))
     assertEquals("hello", HandsFreePolicy.join("hello", " "))
+  }
+
+  @Test
+  fun updatingKeepsAChoiceNotToSendPhotos() {
+    assertEquals(AttachPolicy.NEVER, migrateAttachPolicy(AttachPolicy.NEVER, alreadyMigrated = false))
+    assertEquals(AttachPolicy.AUTO, migrateAttachPolicy(AttachPolicy.ALWAYS, alreadyMigrated = false))
+    assertEquals(AttachPolicy.ALWAYS, migrateAttachPolicy(AttachPolicy.ALWAYS, alreadyMigrated = true))
   }
 
   @Test
