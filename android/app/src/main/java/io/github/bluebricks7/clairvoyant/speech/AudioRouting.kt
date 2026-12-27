@@ -10,18 +10,27 @@ import android.util.Log
  * Sends the microphone through a Bluetooth headset (such as Ray-Ban Meta glasses) while
  * listening, and back to normal afterwards so replies play in full quality over A2DP.
  * Bluetooth "call audio" (SCO) routing varies by phone; this is best effort.
+ *
+ * Switching costs time and makes the headset click, so callers keep the route up across
+ * back-to-back listening attempts and only [reset] when they stop listening.
  */
 class AudioRouting(context: Context) {
   private val am = context.getSystemService(AudioManager::class.java)
   private var active = false
+  private var activeName: String? = null
+
+  /** True while the Bluetooth mic is selected, so another listen can start without waiting. */
+  val isActive: Boolean
+    get() = active
 
   fun bluetoothHeadsetConnected(): Boolean {
     val manager = am ?: return false
     return manager.getDevices(AudioManager.GET_DEVICES_INPUTS).any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
   }
 
-  /** Returns the device name when the Bluetooth mic was selected. */
+  /** Returns the device name when the Bluetooth mic was selected (or already was). */
   fun useBluetoothMic(): String? {
+    if (active) return activeName
     val manager = am ?: return null
     return try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -31,7 +40,8 @@ class AudioRouting(context: Context) {
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
         if (!manager.setCommunicationDevice(device)) return null
         active = true
-        device.productName?.toString()
+        activeName = device.productName?.toString() ?: "Bluetooth headset"
+        activeName
       } else {
         if (!bluetoothHeadsetConnected()) return null
         manager.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -40,7 +50,8 @@ class AudioRouting(context: Context) {
         @Suppress("DEPRECATION")
         manager.isBluetoothScoOn = true
         active = true
-        "Bluetooth headset"
+        activeName = "Bluetooth headset"
+        activeName
       }
     } catch (e: Exception) {
       Log.w(TAG, "Bluetooth mic routing failed", e)
@@ -52,6 +63,7 @@ class AudioRouting(context: Context) {
     if (!active) return
     val manager = am ?: return
     active = false
+    activeName = null
     try {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         manager.clearCommunicationDevice()

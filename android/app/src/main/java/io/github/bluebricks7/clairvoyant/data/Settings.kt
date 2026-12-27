@@ -24,7 +24,7 @@ data class AppSettings(
     val handsFree: Boolean = true,
     /** Minutes of silence before hands-free pauses; 0 keeps listening until "stop listening". */
     val handsFreeIdleMinutes: Int = 5,
-    /** Mute the recognizer's start beep when hands-free re-listens after silence. */
+    /** Mute the recognizer's start beep whenever hands-free turns the mic on by itself. */
     val quietRelisten: Boolean = true,
     val speakReplies: Boolean = true,
     val useServerVoice: Boolean = true,

@@ -1,5 +1,6 @@
 package io.github.bluebricks7.clairvoyant
 
+import io.github.bluebricks7.clairvoyant.camera.ImageUtils
 import io.github.bluebricks7.clairvoyant.data.PairingParser
 import io.github.bluebricks7.clairvoyant.session.HandsFreePolicy
 import io.github.bluebricks7.clairvoyant.session.VoiceCommands
@@ -74,5 +75,34 @@ class LogicTest {
     assertTrue(HandsFreePolicy.keepListening(0, 24 * 3_600_000L, 0))
     assertEquals("Until I say stop", HandsFreePolicy.describe(0))
     assertEquals("1 minute", HandsFreePolicy.describe(1))
+  }
+
+  @Test
+  fun handsFreeRetriesTransientRecognizerErrors() {
+    // busy, client, audio and server-disconnected clear up on their own
+    for (code in listOf(3, 5, 8, 11, -2)) assertTrue("code $code", HandsFreePolicy.isRetryableError(code))
+    // missing permission (9), language unavailable (12, 13) and no recognizer (-1) do not
+    for (code in listOf(9, 12, 13, -1)) assertFalse("code $code", HandsFreePolicy.isRetryableError(code))
+    assertEquals(500L, HandsFreePolicy.retryDelayMs(0))
+    assertEquals(1_000L, HandsFreePolicy.retryDelayMs(1))
+    assertEquals(8_000L, HandsFreePolicy.retryDelayMs(4))
+    assertEquals(8_000L, HandsFreePolicy.retryDelayMs(40))
+  }
+
+  @Test
+  fun detectsBlackFrames() {
+    val black = IntArray(256) { 0xFF000000.toInt() }
+    assertTrue(ImageUtils.isBlank(black))
+    val nearlyBlack = IntArray(256) { 0xFF060504.toInt() }
+    assertTrue(ImageUtils.isBlank(nearlyBlack))
+    val darkRoom = black.copyOf().also { it[100] = 0xFF302820.toInt() }
+    assertFalse(ImageUtils.isBlank(darkRoom))
+  }
+
+  @Test
+  fun joinsUtteranceSplitOnAPause() {
+    assertEquals("we need to make sure it is fast", HandsFreePolicy.join("we need to make sure ", " it is fast"))
+    assertEquals("hello", HandsFreePolicy.join("", "hello"))
+    assertEquals("hello", HandsFreePolicy.join("hello", " "))
   }
 }

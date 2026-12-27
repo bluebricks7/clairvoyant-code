@@ -22,6 +22,9 @@ class SpeechInput(private val context: Context) {
   sealed interface Event {
     data object Ready : Event
 
+    /** The recognizer heard the start of speech (before any words are recognized). */
+    data object Started : Event
+
     data class Partial(val text: String) : Event
 
     data class Final(val text: String) : Event
@@ -71,8 +74,9 @@ class SpeechInput(private val context: Context) {
           putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
           putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
           putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-          putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
-          putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+          // Many recognizers ignore these; SessionController also joins pieces split on a pause.
+          putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)
+          putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
           if (languageTag.isNotBlank()) putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
           if (preferOffline) putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
@@ -123,7 +127,9 @@ class SpeechInput(private val context: Context) {
           onSpeech?.invoke(Event.Ready)
         }
 
-        override fun onBeginningOfSpeech() {}
+        override fun onBeginningOfSpeech() {
+          onSpeech?.invoke(Event.Started)
+        }
 
         override fun onRmsChanged(rmsdB: Float) {
           // Roughly -2..10 dB in practice.
@@ -210,8 +216,13 @@ class SpeechInput(private val context: Context) {
 
   companion object {
     private const val TAG = "SpeechInput"
-    /** Recognizers play their start sound on one of these, depending on phone and app version. */
-    private val BEEP_STREAMS = listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM)
+    /**
+     * Recognizers play their start sound on one of these, depending on phone and app version.
+     * With a Bluetooth mic (glasses) the phone is in call mode, so the beep goes out on the call
+     * stream; phones that refuse to mute it are skipped (see muteStartSound).
+     */
+    private val BEEP_STREAMS =
+        listOf(AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM, AudioManager.STREAM_VOICE_CALL)
     private const val UNMUTE_AFTER_READY_MS = 400L
     private const val UNMUTE_FAILSAFE_MS = 2_500L
   }

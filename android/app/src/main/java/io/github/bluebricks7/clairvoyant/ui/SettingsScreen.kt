@@ -223,7 +223,7 @@ fun SettingsScreen(controller: SessionController, onBack: () -> Unit, onRequestB
         ) { value -> update { it.copy(handsFreeIdleMinutes = value) } }
       }
       item {
-        Toggle("Quiet re-listening", "No beep each time the mic restarts during silence", settings.quietRelisten) { v ->
+        Toggle("Quiet re-listening", "No beep when hands-free turns the mic back on by itself", settings.quietRelisten) { v ->
           update { it.copy(quietRelisten = v) }
         }
       }

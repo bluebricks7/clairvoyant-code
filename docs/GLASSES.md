@@ -18,8 +18,8 @@ The `glasses` build of the app uses Meta's official **Wearables Device Access To
 ## How it works
 
 - The app opens a `DeviceSession` with the glasses and adds a camera stream (`Low` 360×640, `Medium` 504×896, `High` 720×1280, 15 fps). The stream is **compressed (HEVC)** because the toolkit keeps compressed streams running while the phone is locked or in your pocket; raw streams pause in the background.
-- **Photos for Claude:** while the live view is on screen, the app sends the current frame right away. Otherwise, or if *Take still photos* is on in Settings, it asks the glasses for a full still photo, which is sharper but takes a second or two.
-- **Microphone:** the glasses are also a Bluetooth headset. With *Use Bluetooth / glasses microphone* on, the app routes the mic through them while listening and back to normal for replies, so the voice plays in full quality. Bluetooth call-audio routing differs between phones. If recognition is poor, turn this off and the phone's mic is used instead.
+- **Photos for Claude:** the app keeps the video since the last keyframe and decodes the newest frame when a photo is needed. It does not use the on-screen preview, so it works with the phone locked or in a pocket, adds no noticeable delay and makes no sound. If *Take still photos* is on in Settings, or there is no usable video, it asks the glasses for a full still photo instead. Stills are sharper, but they take a second or two and the glasses play a shutter sound.
+- **Microphone:** the glasses are also a Bluetooth headset. With *Use Bluetooth / glasses microphone* on, the app routes the mic through them while listening and back to normal for replies, so the voice plays in full quality. The route stays up while hands-free waits through silence, so the glasses don't click every few seconds. Bluetooth call-audio routing differs between phones. If recognition is poor, turn this off and the phone's mic is used instead.
 - **Approvals hands-free:** with the phone in your pocket, Claude's permission prompts are read aloud and you answer "yes" or "no".
 
 ## Publishing your own build
