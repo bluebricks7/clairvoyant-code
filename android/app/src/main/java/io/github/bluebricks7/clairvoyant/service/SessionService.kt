@@ -10,7 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -27,6 +29,16 @@ import io.github.bluebricks7.clairvoyant.ClairvoyantApp
  */
 class SessionService : Service() {
   private var wakeLock: PowerManager.WakeLock? = null
+  private val handler = Handler(Looper.getMainLooper())
+
+  /** Renewed every hour while connected, so "Hey Claude" lasts all day but never outlives the session by much. */
+  private val renewWakeLock =
+      object : Runnable {
+        override fun run() {
+          wakeLock?.acquire(90 * 60 * 1000L)
+          handler.postDelayed(this, 60 * 60 * 1000L)
+        }
+      }
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,15 +70,14 @@ class SessionService : Service() {
       wakeLock =
           getSystemService(PowerManager::class.java)
               ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Clairvoyant:session")
-              ?.apply {
-                setReferenceCounted(false)
-                acquire(4 * 60 * 60 * 1000L)
-              }
+              ?.apply { setReferenceCounted(false) }
+      renewWakeLock.run()
     }
     return START_NOT_STICKY
   }
 
   override fun onDestroy() {
+    handler.removeCallbacks(renewWakeLock)
     wakeLock?.let { if (it.isHeld) it.release() }
     wakeLock = null
     super.onDestroy()

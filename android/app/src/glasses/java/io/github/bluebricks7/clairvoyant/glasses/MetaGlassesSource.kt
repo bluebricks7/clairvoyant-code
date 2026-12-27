@@ -43,6 +43,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -61,6 +63,7 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
   private val _state = MutableStateFlow(GlassesState())
   override val state: StateFlow<GlassesState> = _state.asStateFlow()
   override val isSupported = true
+  @Volatile override var keepOn = false
 
   /** Size of the video for the preview's aspect ratio. */
   private val _videoSize = MutableStateFlow<Pair<Int, Int>?>(null)
@@ -75,6 +78,9 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
   private var wantStreaming = false
   private var quality = GlassesQuality.HIGH
   private var opening = false
+  private var openJob: Job? = null
+  private var closeJob: Job? = null
+  private val captureLock = Mutex()
 
   private val decoder = HevcSurfaceDecoder()
   private val grabber = HevcFrameGrabber()
@@ -135,14 +141,14 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
 
   override fun start(quality: GlassesQuality) {
     this.quality = quality
-    wantStreaming = true
+    wantStreaming = keepOn
     initialize()
     if (!initialized || session != null || opening) return
     if (Wearables.registrationState.value != RegistrationState.REGISTERED) {
       _state.update { it.copy(message = "Connect your glasses first: Settings → Connect glasses via Meta AI.") }
       return
     }
-    openSession()
+    if (keepOn) openSession() else _state.update { it.copy(message = null) }
   }
 
   override fun stop() {
@@ -153,7 +159,7 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
   private fun openSession() {
     if (opening || session != null) return
     opening = true
-    scope.launch {
+    openJob = scope.launch {
       try {
         if (!ensureCameraPermission()) {
           _state.update { it.copy(cameraPermission = false, message = "Camera access for the glasses was not allowed in Meta AI.") }
@@ -258,12 +264,52 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
     if (surface == null) decoder.release()
   }
 
+  override suspend fun captureJpeg(maxEdge: Int, quality: Int, preferStill: Boolean): Pair<ByteArray, Bitmap>? =
+      captureLock.withLock {
+        if (keepOn) captureNow(maxEdge, quality, preferStill, 12_000)
+        else withContext(Dispatchers.Main.immediate) { captureOnDemand(maxEdge, quality, preferStill) }
+      }
+
+  /**
+   * Camera off between photos (saves the glasses' battery, and their light stays off): turn it on,
+   * take one picture, and turn it off again a few seconds later.
+   */
+  private suspend fun captureOnDemand(maxEdge: Int, quality: Int, preferStill: Boolean): Pair<ByteArray, Bitmap>? {
+    closeJob?.cancel()
+    try {
+      if (camera == null) {
+        initialize()
+        if (!initialized || Wearables.registrationState.value != RegistrationState.REGISTERED) {
+          _state.update { it.copy(message = "Connect your glasses first: Settings → Connect glasses via Meta AI.") }
+          return null
+        }
+        val began = SystemClock.elapsedRealtime()
+        openSession()
+        val ready = withTimeoutOrNull(8_000) { while (lastFrameAt < began) delay(100); true }
+        if (ready == null) {
+          teardown()
+          return null
+        }
+        // Exposure settles over the first moment of video; a picture taken at once is often dark.
+        if (!preferStill) delay(SETTLE_MS)
+      }
+      return captureNow(maxEdge, quality, preferStill, timeoutMs = 6_000)
+    } finally {
+      // A short wait, so a second look straight after does not have to start again.
+      closeJob =
+          scope.launch {
+            delay(4_000)
+            if (!keepOn) teardown()
+          }
+    }
+  }
+
   /**
    * A picture for Claude. Prefers the live video (instant, silent, works with the phone locked);
    * a still photo from the glasses is sharper but slow and plays the glasses' shutter sound, so
    * it is used only when asked for ([preferStill]) or when there is no usable video.
    */
-  override suspend fun captureJpeg(maxEdge: Int, quality: Int, preferStill: Boolean): Pair<ByteArray, Bitmap>? {
+  private suspend fun captureNow(maxEdge: Int, quality: Int, preferStill: Boolean, timeoutMs: Long): Pair<ByteArray, Bitmap>? {
     if (!preferStill && SystemClock.elapsedRealtime() - lastFrameAt < 3000) {
       // Decoded from the stream itself, so it does not depend on the preview being on screen.
       val decoded = withContext(Dispatchers.Default) { grabber.grab()?.takeUnless { ImageUtils.isBlank(it) } }
@@ -275,7 +321,7 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
     }
     val stream = camera?.stream ?: return null
     val photo =
-        withTimeoutOrNull(12_000) {
+        withTimeoutOrNull(timeoutMs) {
           stream
               .capturePhoto()
               .fold(
@@ -333,6 +379,8 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
   }
 
   private fun teardown() {
+    openJob?.cancel()
+    openJob = null
     sessionJobs.forEach { it.cancel() }
     sessionJobs.clear()
     runCatching { camera?.stop() }
@@ -357,5 +405,7 @@ class MetaGlassesSource(private val app: Application) : GlassesSource {
 
   companion object {
     private const val TAG = "MetaGlassesSource"
+    /** How long the video runs before an on-demand picture is taken from it. */
+    private const val SETTLE_MS = 1_000L
   }
 }

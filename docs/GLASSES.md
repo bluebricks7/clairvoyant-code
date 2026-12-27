@@ -5,7 +5,14 @@ The `glasses` build of the app uses Meta's official **Wearables Device Access To
 ## What you need
 
 - An Android 12+ phone with the **Meta AI** app, with your glasses paired in it.
-- **Developer Mode** turned on in the Meta AI app. In Meta AI, open **Settings → App Info**, tap the version number five times, then turn on **Developer Mode**. Developer Mode can switch itself off after app or firmware updates, so check it again if the glasses stop working.
+- A **verified developer account** in Meta's [Wearables Developer Center](https://wearables.developer.meta.com/). Since 9 December 2026, Meta turns on Developer Mode only for a verified account:
+  1. Sign up at the Developer Center and accept the Acceptable Use Policy.
+  2. **Team → Verification → Verify my identity** (individual) and follow the steps: a government photo ID and a selfie. Most checks take minutes.
+  3. **Team → Members → Connect** on your own row, and enter the Meta account you use in the Meta AI app. Open the link while signed in to that account and accept.
+
+  Nothing is uploaded there: Developer Mode apps such as Clairvoyant need no app ID. See Meta's [verification guide](https://wearables.developer.meta.com/docs/develop/verification/).
+- **Developer Mode** turned on in the Meta AI app, signed in with that same account. In Meta AI, open **Settings → App Info**, tap the version number five times, then turn on **Developer Mode**. Developer Mode can switch itself off after app or firmware updates, so check it again if the glasses stop working.
+- Up-to-date glasses software. If Clairvoyant says the glasses need an update, update them in the Meta AI app (glasses settings), then connect again.
 - The `Clairvoyant-glasses.apk` build.
 
 ## Connect
@@ -13,13 +20,14 @@ The `glasses` build of the app uses Meta's official **Wearables Device Access To
 1. Install the glasses APK and pair it with your computer (scan the dashboard QR code with the phone camera).
 2. In Clairvoyant open **Settings → Meta Ray-Ban glasses → Connect glasses via Meta AI**. Allow Bluetooth, then approve Clairvoyant in the Meta AI app and come back.
 3. Tap **Use glasses camera** (or the camera toggle at the top right of the main screen). The first time, Meta AI asks you to allow camera access for Clairvoyant.
-4. Unfold and put on the glasses. The live view appears in the app, and photos sent to Claude now come from the glasses.
+4. Unfold and put on the glasses. Photos sent to Claude now come from the glasses. By default the glasses camera, and its light, come on only for the moment a photo is needed. Turn on **Keep glasses camera on** in Settings for a live view all the time (it uses more of the glasses' battery).
 
 ## How it works
 
 - The app opens a `DeviceSession` with the glasses and adds a camera stream (`Low` 360×640, `Medium` 504×896, `High` 720×1280, 15 fps). The stream is **compressed (HEVC)** because the toolkit keeps compressed streams running while the phone is locked or in your pocket; raw streams pause in the background.
 - **Photos for Claude:** the app keeps the video since the last keyframe and decodes the newest frame when a photo is needed. It does not use the on-screen preview, so it works with the phone locked or in a pocket, adds no noticeable delay and makes no sound. If *Take still photos* is on in Settings, or there is no usable video, it asks the glasses for a full still photo instead. Stills are sharper, but they take a second or two and the glasses play a shutter sound.
 - **Microphone:** the glasses are also a Bluetooth headset. With *Use Bluetooth / glasses microphone* on, the app routes the mic through them while listening and back to normal for replies, so the voice plays in full quality. The route stays up while hands-free waits through silence, so the glasses don't click every few seconds. Bluetooth call-audio routing differs between phones. If recognition is poor, turn this off and the phone's mic is used instead.
+- **"Hey Claude":** with hands-free on, the phone listens for "Hey Claude" through the glasses' microphone, offline, with [Vosk](https://alphacephei.com/vosk/). Nothing is sent anywhere until it hears the phrase. A beep in the glasses means "go ahead". After an answer it listens once more for a follow-up; say "thanks" to finish. It steps aside for phone calls.
 - **Approvals hands-free:** with the phone in your pocket, Claude's permission prompts are read aloud and you answer "yes" or "no".
 
 ## Publishing your own build

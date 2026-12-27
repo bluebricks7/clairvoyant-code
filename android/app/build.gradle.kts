@@ -106,6 +106,7 @@ dependencies {
   implementation(libs.camerax.view)
   implementation(libs.okhttp)
   implementation(libs.mlkit.barcode)
+  implementation(libs.vosk.android) // offline "Hey Claude"
 
   "glassesImplementation"(libs.mwdat.core)
   "glassesImplementation"(libs.mwdat.camera)
